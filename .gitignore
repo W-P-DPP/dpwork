@@ -26,3 +26,4 @@ dist-electron
 
 
 .claude
+.env

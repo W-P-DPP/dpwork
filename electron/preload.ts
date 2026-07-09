@@ -22,3 +22,16 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   // You can expose other APTs you need here.
   // ...
 })
+
+contextBridge.exposeInMainWorld('env', {
+  NODE_ENV: process.env.NODE_ENV || 'development',
+  APP_VERSION: process.env.npm_package_version || '1.0.0',
+  // 暴露自定义变量
+  CUSTOM_VAR: process.env.CUSTOM_VAR || '默认值',
+  ANTHROPIC_API_KEY:process.env["ANTHROPIC_API_KEY"]
+})
+
+// 通过 IPC 调用 main process，避免 preload 直接依赖 claude-agent-sdk
+contextBridge.exposeInMainWorld('claude', {
+  testSDK: () => ipcRenderer.invoke('test-sdk')
+})

@@ -1,10 +1,12 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
 const require = createRequire(import.meta.url)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') })
 
 // The built directory structure
 //
@@ -63,6 +65,12 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
     createWindow()
   }
+})
+
+// 通过 IPC 将 SDK 调用桥接到 main process，避免 preload 直接依赖 claude-agent-sdk
+ipcMain.handle('test-sdk', async () => {
+  const { testSDK } = await import('../node/useAnthropic')
+  return testSDK()
 })
 
 app.whenReady().then(createWindow)

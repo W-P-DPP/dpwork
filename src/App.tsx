@@ -1,5 +1,7 @@
 import { useState, useRef } from 'react'
 import './App.css'
+import { Button } from "@/components/ui/button"
+
 
 function App() {
   const [count, setCount] = useState(0)
@@ -40,7 +42,8 @@ function App() {
   return (
     <>
       <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
+          <Button>Click me</Button>
+        <button onClick={() => setCount((count: number) => count + 1)}>
           count is {count}
         </button>
         <button onClick={testClaude} disabled={loading}>

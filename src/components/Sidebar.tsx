@@ -1,0 +1,72 @@
+import { NavLink } from 'react-router-dom'
+import { Button } from './ui/button'
+import { PanelLeftClose, RotateCw } from 'lucide-react'
+interface SidebarProps {
+  collapsed: boolean
+  onToggle: () => void
+}
+const sidebarLinks = [
+  { to: '/', label: '新任务', icon: '🏠' },
+  // 在这里添加更多导航项
+  { to: '/c', label: '对话', icon: '💬' },
+  { to: '/settings', label: '设置', icon: '⚙️' },
+]
+
+function Sidebar({ collapsed, onToggle }: SidebarProps) {
+    if (collapsed) return null
+
+  return (
+    <aside className="h-full  dark:bg-gray-950 p-4 flex flex-col">
+        {/* 头部区域 */}
+       {/* 头部区域：折叠按钮 */}
+      <div className="flex items-center justify-between dark:border-gray-800">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 shrink-0"
+          onClick={onToggle}
+          title="收起侧边栏"
+        >
+          <PanelLeftClose className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 shrink-0"
+          onClick={() => window.location.reload()}
+          title="重启"
+        >
+          <RotateCw className="h-4 w-4" />
+        </Button>
+      </div>
+      <nav className="flex flex-1 flex-col gap-1 ">
+        {sidebarLinks.map((link) => (
+          <NavLink
+            key={link.to}
+            to={link.to}
+            end={link.to === '/'}
+            className={({ isActive }) =>
+              `sidebar-link flex items-center gap-3 px-3 py-2 rounded-[8px] text-sm transition-colors ${
+                isActive
+                  ? 'active text-gray-900 dark:text-gray-100 font-medium'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+              }`
+            }
+          >
+            <span className="text-base">{link.icon}</span>
+            <span className='font-bold text-base'>{link.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      {/* 底部区域：可放置用户信息、设置入口等 */}
+      <div className="mt-auto  dark:border-gray-800">
+        <div className="text-xs text-gray-400 dark:text-gray-500 truncate">
+          {import.meta.env.VITE_APP_NAME || 'DP Agent'}({import.meta.env.VITE_APP_VERSION})
+        </div>
+      </div>
+    </aside>
+  )
+}
+
+export default Sidebar

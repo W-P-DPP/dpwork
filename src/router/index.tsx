@@ -21,6 +21,13 @@ const routes: RouteObject[] = [
           return { Component }
         },
       },
+      {
+        path: '*',
+        lazy: async () => {
+          const { default: Component } = await import('@/pages/NotFound')
+          return { Component }
+        },
+      },
     ],
   },
 ]

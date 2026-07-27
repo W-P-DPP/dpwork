@@ -1,5 +1,13 @@
 /// <reference types="vite/client" />
 
+interface ImportMetaEnv {
+  readonly VITE_APP_NAME: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}
+
 declare module '*.css' {
   const content: Record<string, string>
   export default content
@@ -22,6 +30,13 @@ declare global {
       off: (channel: string, listener: (...args: any[]) => void) => void
       send: (channel: string, ...args: any[]) => void
       invoke: (channel: string, ...args: any[]) => Promise<any>
+    }
+    windowControls: {
+      minimize: () => void
+      toggleMaximize: () => void
+      isMaximized: () => Promise<boolean>
+      close: () => void
+      onStateChanged: (callback: (isMaximized: boolean) => void) => () => void
     }
   }
 }

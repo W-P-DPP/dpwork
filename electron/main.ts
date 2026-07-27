@@ -19,7 +19,6 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') })
 // │
 process.env.APP_ROOT = path.join(__dirname, '..')
 
-// 🚧 Use ['ENV_NAME'] avoid vite:define plugin - Vite@2.x
 export const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
 export const MAIN_DIST = path.join(process.env.APP_ROOT, 'dist-electron')
 export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
@@ -43,6 +42,10 @@ function createWindow() {
     win?.webContents.send('main-process-message', (new Date).toLocaleString())
   })
 
+  // 监听窗口最大化/还原状态变化，通知渲染进程
+  win.on('maximize', () => win?.webContents.send('window-state-changed', true))
+  win.on('unmaximize', () => win?.webContents.send('window-state-changed', false))
+
   if (VITE_DEV_SERVER_URL) {
     win.loadURL(VITE_DEV_SERVER_URL)
   } else {
@@ -50,6 +53,27 @@ function createWindow() {
     win.loadFile(path.join(RENDERER_DIST, 'index.html'))
   }
 }
+
+// ── 窗口控制 IPC ──
+ipcMain.handle('window-minimize', () => {
+  win?.minimize()
+})
+
+ipcMain.handle('window-toggle-maximize', () => {
+  if (win?.isMaximized()) {
+    win.unmaximize()
+  } else {
+    win?.maximize()
+  }
+})
+
+ipcMain.handle('window-is-maximized', () => {
+  return win?.isMaximized() ?? false
+})
+
+ipcMain.handle('window-close', () => {
+  win?.close()
+})
 
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits

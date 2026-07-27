@@ -23,6 +23,24 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   // ...
 })
 
+// 窗口控制 API
+contextBridge.exposeInMainWorld('windowControls', {
+  minimize: () => ipcRenderer.invoke('window-minimize'),
+  toggleMaximize: () => ipcRenderer.invoke('window-toggle-maximize'),
+  isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
+  close: () => ipcRenderer.invoke('window-close'),
+  onStateChanged: (callback: (isMaximized: boolean) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, isMaximized: boolean) => {
+      callback(isMaximized)
+    }
+    ipcRenderer.on('window-state-changed', handler)
+    // 返回取消监听的函数
+    return () => {
+      ipcRenderer.off('window-state-changed', handler)
+    }
+  },
+})
+
 contextBridge.exposeInMainWorld('env', {
   NODE_ENV: process.env.NODE_ENV || 'development',
   APP_VERSION: process.env.npm_package_version || '1.0.0',

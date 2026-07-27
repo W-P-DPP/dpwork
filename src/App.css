@@ -1,0 +1,54 @@
+/* ============================================
+ * 自定义标题栏样式
+ * ============================================ */
+
+/* 标题栏容器 */
+.titlebar {
+  background-color: var(--background);
+}
+
+/* ── 窗口控制按钮 ── */
+.win-control-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.win-control-btn:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* 关闭按钮悬停时变红 */
+.win-control-close:hover {
+  background-color: #e81123;
+  color: #fff;
+}
+
+/* ── 标题栏菜单项（给 children 中的按钮使用） ── */
+.titlebar-menu-item {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.titlebar-menu-item:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}

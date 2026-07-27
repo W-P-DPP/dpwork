@@ -1,10 +1,9 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { SingletonFactory } from "../utils/Singleton";
 import type { UseAnthropic } from "../type/useAnthropic";
 
 
-export async function testSDK(config:UseAnthropic.IUseAnthropicConfig) {
-    
+export async function testSDK(config: UseAnthropic.IUseAnthropicConfig | null = null) {
+
     const results: string[] = []
     for await (const message of query({
         prompt: "What files are in this directory?",
@@ -16,4 +15,48 @@ export async function testSDK(config:UseAnthropic.IUseAnthropicConfig) {
         }
     }
     return results
+}
+
+/** 流式版本：返回 AsyncGenerator，逐条 yield 文本 chunk（打字机效果） */
+export async function* testSDKStream(config: UseAnthropic.IUseAnthropicConfig | null = null) {
+    for await (const message of query({
+        prompt: "What files are in this directory?",
+        options: {
+            includePartialMessages: true,
+            allowedTools: ["Read", "Edit", "Bash"]
+        }
+    })) {
+        // 1. 真正的流式增量：SDKPartialAssistantMessage（type: 'stream_event'）
+        if (message.type === 'stream_event') {
+            const event = (message as any).event
+            // content_block_delta 包含逐字的文本增量
+            if (event?.type === 'content_block_delta' && event?.delta?.type === 'text_delta') {
+                yield event.delta.text
+            }
+        }
+
+        // 2. 完整的 assistant 消息（工具调用、思考块等）
+        if (message.type === 'assistant') {
+            const msg = message as any
+            // 有文本内容时 yield
+            if (msg.message?.content) {
+                for (const block of msg.message.content) {
+                    if (block.type === 'text' && block.text) {
+                        yield block.text + '\n'
+                    }
+                    if (block.type === 'tool_use') {
+                        yield `🔧 工具调用: ${block.name}\n`
+                    }
+                }
+            }
+        }
+
+        // 3. 最终结果
+        if (message.type === 'result') {
+            const msg = message as any
+            if (msg.result) {
+                yield `\n✅ 完成: ${msg.result}\n`
+            }
+        }
+    }
 }

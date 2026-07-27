@@ -4,6 +4,7 @@ declare global {
   interface Window {
     claude: {
       testSDK: () => Promise<string[]>
+      testSDKStream: (onChunk: (chunk: string) => void, onDone: () => void, onError?: (err: string) => void) => void
     }
     env: {
       NODE_ENV: string

@@ -73,4 +73,18 @@ ipcMain.handle('test-sdk', async () => {
   return testSDK()
 })
 
+// 流式版本：逐条推送消息到渲染进程
+ipcMain.on('test-sdk-stream', async (event) => {
+  const { testSDKStream } = await import('../node/useAnthropic')
+  const sender = event.sender
+  try {
+    for await (const chunk of testSDKStream()) {
+      sender.send('test-sdk-chunk', chunk)
+    }
+    sender.send('test-sdk-done')
+  } catch (err: any) {
+    sender.send('test-sdk-error', err?.message ?? String(err))
+  }
+})
+
 app.whenReady().then(createWindow)

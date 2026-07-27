@@ -40,3 +40,15 @@
 .read-the-docs {
   color: #888;
 }
+
+/* 打字机光标闪烁 */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.cursor-blink {
+  animation: blink 1s step-end infinite;
+  color: #6cc644;
+  font-weight: bold;
+}

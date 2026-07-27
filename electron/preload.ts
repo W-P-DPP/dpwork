@@ -33,5 +33,33 @@ contextBridge.exposeInMainWorld('env', {
 
 // 通过 IPC 调用 main process，避免 preload 直接依赖 claude-agent-sdk
 contextBridge.exposeInMainWorld('claude', {
-  testSDK: () => ipcRenderer.invoke('test-sdk')
+  testSDK: () => ipcRenderer.invoke('test-sdk'),
+
+  /** 流式调用：每收到一个 chunk 就回调 onChunk，出错回调 onError，完成后回调 onDone */
+  testSDKStream: (
+    onChunk: (chunk: string) => void,
+    onDone: () => void,
+    onError?: (err: string) => void
+  ) => {
+    const chunkHandler = (_event: Electron.IpcRendererEvent, chunk: string) => {
+      onChunk(chunk)
+    }
+    const doneHandler = () => {
+      cleanup()
+      onDone()
+    }
+    const errorHandler = (_event: Electron.IpcRendererEvent, errMsg: string) => {
+      cleanup()
+      onError?.(errMsg)
+    }
+    const cleanup = () => {
+      ipcRenderer.off('test-sdk-chunk', chunkHandler)
+      ipcRenderer.off('test-sdk-done', doneHandler)
+      ipcRenderer.off('test-sdk-error', errorHandler)
+    }
+    ipcRenderer.on('test-sdk-chunk', chunkHandler)
+    ipcRenderer.on('test-sdk-done', doneHandler)
+    ipcRenderer.on('test-sdk-error', errorHandler)
+    ipcRenderer.send('test-sdk-stream')
+  }
 })

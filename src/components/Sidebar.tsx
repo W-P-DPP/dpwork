@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { Button } from './ui/button'
 import { PanelLeftClose, RotateCw } from 'lucide-react'
+import TaskTree from '@/components/TaskTree'
 interface SidebarProps {
   collapsed: boolean
   onToggle: () => void
@@ -8,8 +9,7 @@ interface SidebarProps {
 const sidebarLinks = [
   { to: '/', label: '新任务', icon: '🏠' },
   // 在这里添加更多导航项
-  { to: '/c', label: '对话', icon: '💬' },
-  { to: '/settings', label: '设置', icon: '⚙️' },
+  
 ]
 
 function Sidebar({ collapsed, onToggle }: SidebarProps) {
@@ -39,7 +39,9 @@ function Sidebar({ collapsed, onToggle }: SidebarProps) {
           <RotateCw className="h-4 w-4" />
         </Button>
       </div>
-      <nav className="flex flex-1 flex-col gap-1 ">
+      {/* 侧边栏内容区 */}
+      {/* 侧边栏内容区-导航区 */}
+      <nav className="flex shrink-0 flex-col gap-1 border-b border-gray-200 dark:border-gray-800 pb-3 mb-3">
         {sidebarLinks.map((link) => (
           <NavLink
             key={link.to}
@@ -59,8 +61,11 @@ function Sidebar({ collapsed, onToggle }: SidebarProps) {
         ))}
       </nav>
 
+      {/* 侧边栏内容区-任务树区 */}
+      <TaskTree />
+
       {/* 底部区域：可放置用户信息、设置入口等 */}
-      <div className="mt-auto  dark:border-gray-800">
+      <div className="shrink-0 border-t border-gray-200 dark:border-gray-800 pt-3">
         <div className="text-xs text-gray-400 dark:text-gray-500 truncate">
           {import.meta.env.VITE_APP_NAME || 'DP Agent'}({import.meta.env.VITE_APP_VERSION})
         </div>

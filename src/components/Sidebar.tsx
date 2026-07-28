@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Button } from './ui/button'
 import { PanelLeftClose, RotateCw } from 'lucide-react'
 import TaskTree from '@/components/TaskTree'
+import { SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
 interface SidebarProps {
   collapsed: boolean
   onToggle: () => void
@@ -9,16 +11,31 @@ interface SidebarProps {
 const sidebarLinks = [
   { to: '/', label: '新任务', icon: '🏠' },
   // 在这里添加更多导航项
-  
+
 ]
 
 function Sidebar({ collapsed, onToggle }: SidebarProps) {
-    if (collapsed) return null
+  const [sessions,setSeesions] = useState<SDKSessionInfo[]>()
+  useEffect(() => {
+    getSession()
+  }, [])
+
+  if (collapsed) return null
+
+  const getSession = () => {
+    window.claude.listSession().then((sessions) => {
+      console.log('会话历史:', sessions)
+      setSeesions(sessions)
+    }).catch((err) => {
+      console.error('获取会话历史失败:', err)
+      setSeesions([])
+    })
+  }
 
   return (
     <aside className="h-full  dark:bg-gray-950 p-4 flex flex-col">
-        {/* 头部区域 */}
-       {/* 头部区域：折叠按钮 */}
+      {/* 头部区域 */}
+      {/* 头部区域：折叠按钮 */}
       <div className="flex items-center justify-between dark:border-gray-800">
         <Button
           variant="ghost"
@@ -48,10 +65,9 @@ function Sidebar({ collapsed, onToggle }: SidebarProps) {
             to={link.to}
             end={link.to === '/'}
             className={({ isActive }) =>
-              `sidebar-link flex items-center gap-3 px-3 py-2 rounded-[8px] text-sm transition-colors ${
-                isActive
-                  ? 'active text-gray-900 dark:text-gray-100 font-medium'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+              `sidebar-link flex items-center gap-3 px-3 py-2 rounded-[8px] text-sm transition-colors ${isActive
+                ? 'active text-gray-900 dark:text-gray-100 font-medium'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
               }`
             }
           >
@@ -62,7 +78,7 @@ function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </nav>
 
       {/* 侧边栏内容区-任务树区 */}
-      <TaskTree />
+      <TaskTree sessions={sessions || []} />
 
       {/* 底部区域：可放置用户信息、设置入口等 */}
       <div className="shrink-0 border-t border-gray-200 dark:border-gray-800 pt-3">

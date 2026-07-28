@@ -1,4 +1,4 @@
-import { query } from "@anthropic-ai/claude-agent-sdk";
+import { query, listSessions, getSessionMessages, type SDKSessionInfo,SessionMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { UseAnthropic } from "../type/useAnthropic";
 
 
@@ -59,4 +59,19 @@ export async function* testSDKStream(config: UseAnthropic.IUseAnthropicConfig | 
             }
         }
     }
+}
+
+// 获取会话历史
+export async function listSession(): Promise<SDKSessionInfo[]> {
+    const sessions = await listSessions();
+    return sessions
+}
+
+// 根据会话ID获取某段会话
+export async function getSessionMessage(session:SDKSessionInfo|null =null):Promise<SessionMessage[] | null> {
+    if (session) {
+        const messages = await getSessionMessages(session.sessionId);
+       return messages
+    }
+    return null
 }

@@ -185,3 +185,107 @@ a{
 .sidebar-link:hover {
   background-color: #EBEBEB !important;
 }
+
+/* ── Markdown 渲染样式 ── */
+.markdown-body {
+  line-height: 1.75;
+  color: var(--foreground);
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  margin-top: 1.25em;
+  margin-bottom: 0.5em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.markdown-body h1 { font-size: 1.4em; }
+.markdown-body h2 { font-size: 1.2em; }
+.markdown-body h3 { font-size: 1.1em; }
+.markdown-body p {
+  margin-bottom: 0.75em;
+}
+.markdown-body ul,
+.markdown-body ol {
+  margin-bottom: 0.75em;
+  padding-left: 1.5em;
+}
+.markdown-body li {
+  margin-bottom: 0.25em;
+}
+.markdown-body ul { list-style-type: disc; }
+.markdown-body ol { list-style-type: decimal; }
+.markdown-body code {
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: #e8e8e8;
+}
+.dark .markdown-body code {
+  background: #2a2a2a;
+}
+.markdown-body pre {
+  margin-bottom: 1em;
+  padding: 1em;
+  border-radius: 8px;
+  overflow-x: auto;
+  background: #1e1e1e;
+  color: #d4d4d4;
+}
+.markdown-body pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.85em;
+}
+.markdown-body blockquote {
+  margin-bottom: 0.75em;
+  padding-left: 1em;
+  border-left: 3px solid #d1d5db;
+  color: #6b7280;
+}
+.dark .markdown-body blockquote {
+  border-left-color: #525252;
+  color: #9ca3af;
+}
+.markdown-body a {
+  color: #2563eb;
+  text-decoration: underline;
+}
+.markdown-body table {
+  margin-bottom: 1em;
+  border-collapse: collapse;
+  width: 100%;
+}
+.markdown-body th,
+.markdown-body td {
+  padding: 0.5em 0.75em;
+  border: 1px solid #d1d5db;
+  text-align: left;
+}
+.markdown-body th {
+  font-weight: 600;
+  background: #f5f5f5;
+}
+.dark .markdown-body th {
+  background: #262626;
+}
+.dark .markdown-body td,
+.dark .markdown-body th {
+  border-color: #404040;
+}
+.markdown-body hr {
+  margin: 1.5em 0;
+  border: none;
+  border-top: 1px solid #d1d5db;
+}
+.dark .markdown-body hr {
+  border-top-color: #404040;
+}
+.markdown-body img {
+  max-width: 100%;
+  border-radius: 6px;
+}

@@ -113,4 +113,17 @@ ipcMain.on('test-sdk-stream', async (event) => {
   }
 })
 
+// 获取会话历史
+ipcMain.handle('listSession',async ()=>{
+    const { listSession } = await import('../node/useAnthropic')
+    return listSession()
+
+})
+// 根据会话ID获取某段会话
+ipcMain.handle('getSessionMessage',async (_event, session)=>{
+    const { getSessionMessage } = await import('../node/useAnthropic')
+    return getSessionMessage(session)
+
+})
+
 app.whenReady().then(createWindow)

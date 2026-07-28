@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { type SDKSessionInfo,SessionMessage } from "@anthropic-ai/claude-agent-sdk";
 
 interface ImportMetaEnv {
   readonly VITE_APP_NAME: string
@@ -18,6 +19,8 @@ declare global {
     claude: {
       testSDK: () => Promise<string[]>
       testSDKStream: (onChunk: (chunk: string) => void, onDone: () => void, onError?: (err: string) => void) => void
+      listSession: () => Promise<SDKSessionInfo[]>
+      getSessionMessage: (session:SDKSessionInfo|null) => Promise<SessionMessage[]>
     }
     env: {
       NODE_ENV: string

@@ -79,5 +79,10 @@ contextBridge.exposeInMainWorld('claude', {
     ipcRenderer.on('test-sdk-done', doneHandler)
     ipcRenderer.on('test-sdk-error', errorHandler)
     ipcRenderer.send('test-sdk-stream')
-  }
+  },
+
+  listSession:()=>ipcRenderer.invoke('listSession'),
+  getSessionMessage:(session: any)=>ipcRenderer.invoke('getSessionMessage', session)
+
+
 })

@@ -82,7 +82,40 @@ contextBridge.exposeInMainWorld('claude', {
   },
 
   listSession:()=>ipcRenderer.invoke('listSession'),
-  getSessionMessage:(session: any)=>ipcRenderer.invoke('getSessionMessage', session)
+  getSessionMessage:(session: any)=>ipcRenderer.invoke('getSessionMessage', session),
+
+  /** 发送消息（新建或续写会话），流式回调 */
+  sendPrompt: (config: {
+    prompt: string
+    sessionId?: string
+    onChunk: (chunk: any) => void
+    onDone: (result: { sessionId?: string }) => void
+    onError: (err: string) => void
+  }) => {
+    const chunkHandler = (_event: Electron.IpcRendererEvent, chunk: any) => {
+      config.onChunk(chunk)
+    }
+    const doneHandler = (_event: Electron.IpcRendererEvent, result: { sessionId?: string }) => {
+      cleanup()
+      config.onDone(result)
+    }
+    const errorHandler = (_event: Electron.IpcRendererEvent, errMsg: string) => {
+      cleanup()
+      config.onError(errMsg)
+    }
+    const cleanup = () => {
+      ipcRenderer.off('send-prompt-chunk', chunkHandler)
+      ipcRenderer.off('send-prompt-done', doneHandler)
+      ipcRenderer.off('send-prompt-error', errorHandler)
+    }
+    ipcRenderer.on('send-prompt-chunk', chunkHandler)
+    ipcRenderer.on('send-prompt-done', doneHandler)
+    ipcRenderer.on('send-prompt-error', errorHandler)
+    ipcRenderer.send('send-prompt', {
+      prompt: config.prompt,
+      sessionId: config.sessionId,
+    })
+  },
 
 
 })

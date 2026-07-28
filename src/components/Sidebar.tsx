@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Button } from './ui/button'
 import { PanelLeftClose, RotateCw } from 'lucide-react'
 import TaskTree from '@/components/TaskTree'
 import { SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
+import { useChatStore } from '@/store/chat'
+
 interface SidebarProps {
   collapsed: boolean
   onToggle: () => void
@@ -19,22 +21,25 @@ const sidebarLinks = [
 ]
 
 function Sidebar({ collapsed, onToggle }: SidebarProps) {
-  const [sessions,setSeesions] = useState<SDKSessionInfo[]>()
-  useEffect(() => {
-    getSession()
-  }, [])
+  const [sessions, setSessions] = useState<SDKSessionInfo[]>([])
+  const sessionsRefreshKey = useChatStore((s) => s.sessionsRefreshKey)
 
-  if (collapsed) return null
-
-  const getSession = () => {
-    window.claude.listSession().then((sessions) => {
-      console.log('会话历史:', sessions)
-      setSeesions(sessions)
+  const getSession = useCallback(() => {
+    window.claude.listSession().then((list) => {
+      console.log('会话历史:', list)
+      setSessions(list)
     }).catch((err) => {
       console.error('获取会话历史失败:', err)
-      setSeesions([])
+      setSessions([])
     })
-  }
+  }, [])
+
+  // 初次加载 + 每次新建会话后自动刷新
+  useEffect(() => {
+    getSession()
+  }, [getSession, sessionsRefreshKey])
+
+  if (collapsed) return null
 
   return (
     <aside className="h-full  dark:bg-gray-950 p-4 flex flex-col">

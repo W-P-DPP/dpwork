@@ -21,6 +21,21 @@ declare global {
       testSDKStream: (onChunk: (chunk: string) => void, onDone: () => void, onError?: (err: string) => void) => void
       listSession: () => Promise<SDKSessionInfo[]>
       getSessionMessage: (session:SDKSessionInfo|null) => Promise<SessionMessage[]>
+      sendPrompt: (config: {
+        prompt: string
+        sessionId?: string
+        onChunk: (chunk: {
+          type: 'text_delta' | 'tool_use' | 'thinking' | 'result'
+          text?: string
+          thinking?: string
+          name?: string
+          input?: Record<string, unknown>
+          result?: string
+          sessionId?: string
+        }) => void
+        onDone: (result: { sessionId?: string }) => void
+        onError: (err: string) => void
+      }) => void
     }
     env: {
       NODE_ENV: string

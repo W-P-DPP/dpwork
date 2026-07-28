@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ChatInput from '@/components/ChatInput'
+import { useChatStore } from '@/store/chat'
 
 function Home() {
   const [inputValue, setInputValue] = useState('')
   const navigate = useNavigate()
+  const clear = useChatStore((s) => s.clear)
 
   const handleSend = () => {
     if (!inputValue.trim()) return
+    // 清空上一次会话的状态，确保新对话从干净状态开始
+    clear()
     navigate('/chat', { state: { message: inputValue.trim() } })
   }
 

@@ -17,6 +17,98 @@ export async function testSDK(config: UseAnthropic.IUseAnthropicConfig | null = 
     return results
 }
 
+// ======================== 流式消息事件类型 ========================
+
+export interface PromptStreamEventTextDelta {
+  type: 'text_delta'
+  text: string
+}
+
+export interface PromptStreamEventToolUse {
+  type: 'tool_use'
+  name: string
+  input?: Record<string, unknown>
+}
+
+export interface PromptStreamEventThinking {
+  type: 'thinking'
+  thinking: string
+}
+
+export interface PromptStreamEventResult {
+  type: 'result'
+  result: string
+  sessionId: string
+}
+
+export type PromptStreamEvent =
+  | PromptStreamEventTextDelta
+  | PromptStreamEventToolUse
+  | PromptStreamEventThinking
+  | PromptStreamEventResult
+
+/**
+ * 发送消息并流式返回事件
+ * @param options.prompt - 用户输入的消息
+ * @param options.sessionId - 已有会话 ID（续写），不传则创建新会话
+ * @param options.allowedTools - 允许的工具列表
+ */
+export async function* sendPrompt(options: {
+  prompt: string
+  sessionId?: string
+  allowedTools?: string[]
+}): AsyncGenerator<PromptStreamEvent> {
+  let currentSessionId: string | undefined
+
+  for await (const message of query({
+    prompt: options.prompt,
+    options: {
+      allowedTools: options.allowedTools ?? ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash', 'WebSearch', 'WebFetch'],
+      resume: options.sessionId,
+      includePartialMessages: true,
+    },
+  })) {
+    // 1. 流式增量：partial assistant text（打字机效果）
+    if (message.type === 'stream_event') {
+      const event = (message as any).event
+      if (event?.type === 'content_block_delta') {
+        if (event.delta?.type === 'text_delta' && event.delta.text) {
+          yield { type: 'text_delta', text: event.delta.text }
+        }
+      }
+    }
+
+    // 2. 完整 assistant 消息（含结构化内容块）
+    if (message.type === 'assistant') {
+      const msg = message as any
+      if (msg.message?.content) {
+        for (const block of msg.message.content) {
+          if (block.type === 'thinking' && block.thinking) {
+            yield { type: 'thinking', thinking: block.thinking }
+          }
+          if (
+            block.type === 'tool_use' ||
+            block.type === 'mcp_tool_use' ||
+            block.type === 'server_tool_use'
+          ) {
+            yield { type: 'tool_use', name: block.name, input: block.input }
+          }
+        }
+      }
+    }
+
+    // 3. 最终结果：捕获 sessionId
+    if (message.type === 'result') {
+      currentSessionId = (message as any).session_id
+      yield {
+        type: 'result',
+        result: (message as any).result ?? '',
+        sessionId: currentSessionId ?? options.sessionId ?? '',
+      }
+    }
+  }
+}
+
 /** 流式版本：返回 AsyncGenerator，逐条 yield 文本 chunk（打字机效果） */
 export async function* testSDKStream(config: UseAnthropic.IUseAnthropicConfig | null = null) {
     for await (const message of query({

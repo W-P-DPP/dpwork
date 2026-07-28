@@ -126,4 +126,30 @@ ipcMain.handle('getSessionMessage',async (_event, session)=>{
 
 })
 
+// 发送消息（新建或续写会话）
+ipcMain.on('send-prompt', async (event, config: {
+  prompt: string
+  sessionId?: string
+  allowedTools?: string[]
+}) => {
+  const { sendPrompt } = await import('../node/useAnthropic')
+  const sender = event.sender
+  let sessionId: string | undefined
+  try {
+    for await (const chunk of sendPrompt({
+      prompt: config.prompt,
+      sessionId: config.sessionId,
+      allowedTools: config.allowedTools,
+    })) {
+      if (chunk.type === 'result') {
+        sessionId = chunk.sessionId
+      }
+      sender.send('send-prompt-chunk', chunk)
+    }
+    sender.send('send-prompt-done', { sessionId })
+  } catch (err: any) {
+    sender.send('send-prompt-error', err?.message ?? String(err))
+  }
+})
+
 app.whenReady().then(createWindow)

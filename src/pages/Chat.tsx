@@ -1,7 +1,9 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useChatStore } from '@/store/chat'
 import type { SessionMessage } from '@anthropic-ai/claude-agent-sdk'
 import { marked } from 'marked'
+import ChatInput from '@/components/ChatInput'
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -166,8 +168,122 @@ function formatTokens(n: number): string {
   return String(n)
 }
 
+/**
+ * 构造一个乐观的 user 消息对象（在 SDK 返回真实数据之前展示）
+ */
+function makeOptimisticUserMessage(text: string, sessionId?: string): SessionMessage {
+  return {
+    uuid: crypto.randomUUID(),
+    type: 'user',
+    session_id: sessionId ?? '',
+    message: { role: 'user', content: [{ type: 'text', text }] },
+    parent_tool_use_id: null,
+  } as SessionMessage
+}
+
 function Chat() {
-  const { messages, currentSession } = useChatStore()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  const messages = useChatStore((s) => s.messages)
+  const currentSession = useChatStore((s) => s.currentSession)
+  const streamingText = useChatStore((s) => s.streamingText)
+  const isStreaming = useChatStore((s) => s.isStreaming)
+  const streamError = useChatStore((s) => s.streamError)
+
+  const appendMessage = useChatStore((s) => s.appendMessage)
+  const setMessages = useChatStore((s) => s.setMessages)
+  const setCurrentSession = useChatStore((s) => s.setCurrentSession)
+  const startStreaming = useChatStore((s) => s.startStreaming)
+  const appendStreamText = useChatStore((s) => s.appendStreamText)
+  const stopStreaming = useChatStore((s) => s.stopStreaming)
+  const setStreamError = useChatStore((s) => s.setStreamError)
+  const refreshSessions = useChatStore((s) => s.refreshSessions)
+
+  const [inputValue, setInputValue] = useState('')
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const hasProcessedRef = useRef(false)
+
+  // ---- 处理从首页跳转过来的新会话消息 ----
+  useEffect(() => {
+    const stateMsg = (location.state as any)?.message as string | undefined
+    if (stateMsg && !hasProcessedRef.current) {
+      hasProcessedRef.current = true
+      // 清除路由 state，防止刷新时重复发送
+      navigate('/chat', { replace: true, state: {} })
+      handleSend(stateMsg)
+    }
+  }, [location.state])
+
+  // ---- 自动滚动到底部 ----
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    }
+  }, [messages, streamingText])
+
+  // ---- 发送消息（新建或续写） ----
+  function handleSend(text: string) {
+    const trimmed = text.trim()
+    if (!trimmed || isStreaming) return
+
+    // 1. 乐观添加用户消息
+    appendMessage(makeOptimisticUserMessage(trimmed, currentSession?.sessionId))
+
+    // 2. 开始流式
+    startStreaming()
+
+    // 3. 调用 SDK
+    window.claude.sendPrompt({
+      prompt: trimmed,
+      sessionId: currentSession?.sessionId,
+      onChunk: (chunk) => {
+        switch (chunk.type) {
+          case 'text_delta':
+            appendStreamText(chunk.text ?? '')
+            break
+          case 'tool_use':
+            appendStreamText(`\n\n🔧 **${chunk.name}**\n`)
+            break
+          case 'thinking':
+            // thinking 块在 done 后通过 SDK 消息加载时展示
+            break
+          case 'result':
+            break
+        }
+      },
+      onDone: async (result) => {
+        stopStreaming()
+
+        // 4. 从 SDK 重新加载完整的消息列表
+        if (result.sessionId) {
+          const sessions = await window.claude.listSession()
+          const session = sessions.find((s) => s.sessionId === result.sessionId)
+          if (session) {
+            setCurrentSession(session)
+            const msgs = await window.claude.getSessionMessage(session)
+            setMessages(msgs ?? [])
+          }
+        }
+
+        // 5. 通知侧边栏刷新
+        refreshSessions()
+      },
+      onError: (err) => {
+        setStreamError(err)
+      },
+    })
+  }
+
+  // ---- 从输入框发送后续消息 ----
+  const handleInputSend = () => {
+    if (!inputValue.trim()) return
+    const text = inputValue.trim()
+    setInputValue('')
+    handleSend(text)
+  }
+
+  // ======================== 消息列表渲染 ========================
 
   const enriched = useMemo(() => {
     let lastUserTs: number | null = null
@@ -202,13 +318,14 @@ function Chat() {
   }, [enriched])
 
   const hasTotals = totals.totalTime > 0 || totals.totalInput > 0
+  const hasContent = messages.length > 0 || isStreaming
 
   return (
     <div className="flex flex-col h-full">
       {/* 会话标题 */}
       <div className="shrink-0 px-4 py-3 border-b border-gray-200 dark:border-gray-800">
         <h2 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-          {currentSession?.summary ?? '--'}
+          {currentSession?.summary ?? (isStreaming ? '新对话（进行中）' : '--')}
         </h2>
         {hasTotals && (
           <div className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5 flex items-center gap-3 whitespace-nowrap">
@@ -219,8 +336,8 @@ function Chat() {
       </div>
 
       {/* 消息展示区 */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {messages.length > 0 ? (
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-4">
+        {hasContent ? (
           <div className="flex flex-col gap-4 max-w-7xl mx-auto">
             {enriched.map(({ msg, responseTime, usage }) => {
                 const isUser = msg.type === 'user'
@@ -282,13 +399,51 @@ function Chat() {
                   </div>
                 )
               })}
+
+            {/* ---- 流式响应区域 ---- */}
+            {isStreaming && (
+              <div className="flex justify-start items-start gap-3">
+                <div className="max-w-[85%] min-w-0 text-sm text-gray-900 dark:text-gray-100 flex flex-col gap-2">
+                  {streamingText ? (
+                    <>
+                      <Markdown text={streamingText} />
+                      <span className="inline-block w-2 h-4 bg-gray-400 dark:bg-gray-500 animate-pulse rounded-sm" />
+                    </>
+                  ) : (
+                    <span className="text-gray-400 dark:text-gray-500 animate-pulse">
+                      思考中...
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
-          <div className="flex items-center justify-center h-full text-gray-400">
-            暂无消息
+          <div className="flex items-center justify-center h-full text-gray-400 dark:text-gray-500">
+            暂无消息，在下方输入开始对话
+          </div>
+        )}
+
+        {/* 错误提示 */}
+        {streamError && (
+          <div className="mx-auto max-w-7xl mt-4 p-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300">
+            ❌ {streamError}
           </div>
         )}
       </div>
+
+      {/* 底部输入框 — 发送后续消息 */}
+      <ChatInput
+        value={inputValue}
+        onChange={setInputValue}
+        onSend={handleInputSend}
+        disabled={isStreaming}
+        placeholder={
+          currentSession
+            ? `继续对话...`
+            : `向 ${import.meta.env.VITE_APP_NAME || 'DP Agent'} 发送消息`
+        }
+      />
     </div>
   )
 }

@@ -29,6 +29,7 @@ function TaskTree({ sessions = [] }: Props) {
   const handleClick = async (session: SDKSessionInfo) => {
     setCurrentSession(session)
     const messages = await window.claude.getSessionMessage(session)
+    console.log('getMessage', messages, session)
     setMessages(messages ?? [])
     navigate('/chat')
   }

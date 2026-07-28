@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import { useChatStore } from '@/store/chat'
 import type { SessionMessage } from '@anthropic-ai/claude-agent-sdk'
 import { marked } from 'marked'
@@ -21,7 +21,6 @@ function extractUserText(msg: SessionMessage): string {
     return m.content
       .filter((block: any) => {
         if (block.type !== 'text' || !block.text) return false
-        // 过滤系统注入的 IDE 上下文
         if (/^<ide_(opened_file|selection)/.test(block.text.trim())) return false
         return true
       })
@@ -42,7 +41,6 @@ function getBlocks(msg: SessionMessage): any[] {
 
 /** 判断 user 消息是否为 agent 工具循环自动产生的（如 tool_result） */
 function isSyntheticUser(msg: SessionMessage): boolean {
-  // parent_tool_use_id 是 SessionMessage 的顶层字段，非 null 说明是工具调用结果
   return !!(msg.parent_tool_use_id || (msg as any).isSynthetic)
 }
 
@@ -66,12 +64,36 @@ function ThinkingBlock({ text }: { text: string }) {
   )
 }
 
+/** 给 HTML 中每个 <pre> 块包裹容器并添加复制按钮 */
+function wrapCodeBlocks(html: string): string {
+  return html
+    .replace(/<pre>/g, '<div class="code-block-wrapper relative group/code"><pre>')
+    .replace(
+      /<\/pre>/g,
+      '</pre><button class="copy-btn absolute top-2 right-2 text-[11px] px-2 py-0.5 rounded bg-gray-700 text-gray-300 opacity-0 group-hover/code:opacity-100 hover:bg-gray-600 transition-opacity cursor-pointer">复制</button></div>',
+    )
+}
+
 function Markdown({ text }: { text: string }) {
-  const html = useMemo(() => marked.parse(text) as string, [text])
+  const raw = useMemo(() => marked.parse(text) as string, [text])
+  const html = useMemo(() => wrapCodeBlocks(raw), [raw])
+
+  const handleClick = useCallback((e: React.MouseEvent) => {
+    const btn = (e.target as HTMLElement).closest('.copy-btn')
+    if (!btn) return
+    const wrapper = btn.closest('.code-block-wrapper')
+    const code = wrapper?.querySelector('pre')?.textContent ?? ''
+    navigator.clipboard.writeText(code).then(() => {
+      btn.textContent = '已复制'
+      setTimeout(() => { btn.textContent = '复制' }, 1500)
+    })
+  }, [])
+
   return (
     <div
       className="markdown-body break-words"
       dangerouslySetInnerHTML={{ __html: html }}
+      onClick={handleClick}
     />
   )
 }
@@ -109,8 +131,77 @@ function AssistantBlock({ block }: { block: any }) {
   }
 }
 
+/** 获取消息的时间戳（毫秒） */
+function getTimestamp(msg: SessionMessage): number | null {
+  const ts = (msg as any).timestamp
+  if (!ts) return null
+  const d = new Date(ts).getTime()
+  return Number.isNaN(d) ? null : d
+}
+
+/** 格式化时间间隔 */
+function formatDelta(ms: number): string {
+  if (ms < 1000) return `${ms}ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
+  const min = Math.floor(ms / 60_000)
+  const sec = Math.round((ms % 60_000) / 1000)
+  return `${min}m ${sec}s`
+}
+
+/** 从 assistant 消息中提取 token 用量 */
+function getUsage(msg: SessionMessage): { input: number; output: number } | null {
+  try {
+    const m = msg.message as any
+    const usage = m?.message?.usage
+    if (usage && typeof usage.input_tokens === 'number' && typeof usage.output_tokens === 'number') {
+      return { input: usage.input_tokens, output: usage.output_tokens }
+    }
+  } catch { /* ignore */ }
+  return null
+}
+
+/** 格式化 token 数 */
+function formatTokens(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
+  return String(n)
+}
+
 function Chat() {
   const { messages, currentSession } = useChatStore()
+
+  const enriched = useMemo(() => {
+    let lastUserTs: number | null = null
+    return messages
+      .filter((msg) => msg.type === 'user' || msg.type === 'assistant')
+      .map((msg) => {
+        const ts = getTimestamp(msg)
+        let responseTime: number | null = null
+        let usage: { input: number; output: number } | null = null
+        if (msg.type === 'user') {
+          if (ts != null && !isSyntheticUser(msg)) lastUserTs = ts
+        } else {
+          if (lastUserTs != null && ts != null) responseTime = ts - lastUserTs
+          usage = getUsage(msg)
+        }
+        return { msg, responseTime, usage }
+      })
+  }, [messages])
+
+  const totals = useMemo(() => {
+    let totalTime = 0
+    let totalInput = 0
+    let totalOutput = 0
+    for (const { responseTime, usage } of enriched) {
+      if (responseTime) totalTime += responseTime
+      if (usage) {
+        totalInput += usage.input
+        totalOutput += usage.output
+      }
+    }
+    return { totalTime, totalInput, totalOutput }
+  }, [enriched])
+
+  const hasTotals = totals.totalTime > 0 || totals.totalInput > 0
 
   return (
     <div className="flex flex-col h-full">
@@ -119,22 +210,25 @@ function Chat() {
         <h2 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
           {currentSession?.summary ?? '--'}
         </h2>
+        {hasTotals && (
+          <div className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5 flex items-center gap-3 whitespace-nowrap">
+            <span>总耗时 {formatDelta(totals.totalTime)}</span>
+            <span>总 token ↑{formatTokens(totals.totalInput)} ↓{formatTokens(totals.totalOutput)}</span>
+          </div>
+        )}
       </div>
 
       {/* 消息展示区 */}
       <div className="flex-1 overflow-y-auto p-4">
         {messages.length > 0 ? (
-          <div className="flex flex-col gap-4 max-w-3xl mx-auto">
-            {messages
-              .filter((msg) => msg.type === 'user' || msg.type === 'assistant')
-              .map((msg) => {
+          <div className="flex flex-col gap-4 max-w-7xl mx-auto">
+            {enriched.map(({ msg, responseTime, usage }) => {
                 const isUser = msg.type === 'user'
 
                 if (isUser) {
                   const text = extractUserText(msg)
                   if (!text) return null
 
-                  // agent 工具循环自动产生的消息（tool_result）
                   if (isSyntheticUser(msg)) {
                     return (
                       <div
@@ -148,7 +242,6 @@ function Chat() {
                     )
                   }
 
-                  // 用户手动输入
                   return (
                     <div
                       key={msg.uuid}
@@ -168,13 +261,24 @@ function Chat() {
                 return (
                   <div
                     key={msg.uuid}
-                    className="flex justify-start"
+                    className="flex justify-start items-start gap-3"
                   >
-                    <div className="max-w-[85%] text-sm text-gray-900 dark:text-gray-100 flex flex-col gap-2">
+                    <div className="max-w-[85%] min-w-0 text-sm text-gray-900 dark:text-gray-100 flex flex-col gap-2">
                       {blocks.map((block: any, i: number) => (
                         <AssistantBlock key={i} block={block} />
                       ))}
                     </div>
+                    {/* 响应时间 + token 用量 — 右侧展示 */}
+                    {(responseTime != null || usage != null) && (
+                      <div className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500 flex items-center gap-2 whitespace-nowrap pt-0.5">
+                        {responseTime != null && (
+                          <span>{formatDelta(responseTime)}</span>
+                        )}
+                        {usage != null && (
+                          <span>↑{formatTokens(usage.input)} ↓{formatTokens(usage.output)}</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )
               })}

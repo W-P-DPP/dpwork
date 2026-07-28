@@ -6,8 +6,8 @@ export async function testSDK(config: UseAnthropic.IUseAnthropicConfig | null = 
 
     const results: string[] = []
     for await (const message of query({
-        prompt: "What files are in this directory?",
-        options: { allowedTools: ["Read", "Edit", "Bash"] }
+        prompt: "我们刚刚聊了什么",
+        options: { allowedTools: ["Read", "Edit", "Bash"],resume:"83fa6f73-34a2-41f1-b451-4193b5dd1ef3" }
     })) {
         if ("result" in message) {
             console.log(message.result)

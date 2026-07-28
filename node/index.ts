@@ -1,3 +1,3 @@
-import { listSession,getSessionMessage } from "./useAnthropic";
+import { testSDK,listSession,getSessionMessage } from "./useAnthropic";
 
-getSessionMessage()
+testSDK()

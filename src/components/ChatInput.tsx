@@ -7,6 +7,7 @@ import ChatToolbar, {
 } from '@/components/ChatToolbar'
 
 interface ChatInputProps {
+  rows?:number
   /** 输入框的值 */
   value: string
   /** 输入值变更回调 */
@@ -46,6 +47,7 @@ interface ChatInputProps {
  * 支持 Enter 发送、Shift+Enter 换行，底部带工具栏（扩展、模式、模型切换）和发送按钮。
  */
 function ChatInput({
+  rows,
   value,
   onChange,
   onSend,
@@ -82,9 +84,9 @@ function ChatInput({
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            rows={5}
+            rows={rows||5}
             disabled={disabled}
-            className="flex-1 border-0 shadow-none resize-none field-sizing-content min-h-[100px] max-h-60 overflow-y-auto bg-transparent text-sm placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 py-0 px-0"
+            className="flex-1 border-0 shadow-none resize-none max-h-60 overflow-y-auto bg-transparent text-sm placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 py-0 px-0"
           />
 
           {/* 底部：工具栏 + 发送按钮 */}

@@ -434,6 +434,7 @@ function Chat() {
 
       {/* 底部输入框 — 发送后续消息 */}
       <ChatInput
+      rows={3}
         value={inputValue}
         onChange={setInputValue}
         onSend={handleInputSend}

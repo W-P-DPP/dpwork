@@ -4,11 +4,13 @@ import { PanelLeftOpen } from 'lucide-react'
 import TitleBar from '@/components/TitleBar'
 import Sidebar from '@/components/Sidebar'
 import { Button } from '@/components/ui/button'
+import { Toaster, toast } from '@/components/ui/toast'
 
 function MainLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
   return (
+    <Toaster toastManager={toast}>
     <div className="min-h-screen pt-10">
       <TitleBar appName={import.meta.env.VITE_APP_NAME}>
         {/* 👇 在这里添加自定义菜单项，它们会显示在应用名称旁边 */}
@@ -45,6 +47,7 @@ function MainLayout() {
         </main>
       </div>
     </div>
+    </Toaster>
   )
 }
 

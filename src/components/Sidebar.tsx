@@ -13,7 +13,7 @@ interface SidebarProps {
 const sidebarLinks = [
   { to: '/', label: '新任务', icon: '🏠' },
   { to: '/timeTask', label: '定时任务', icon: '🏠' },
-  { to: '/market', label: '方案市场', icon: '🏠' },
+  { to: '/market', label: '技能', icon: '🏠' },
   { to: '/mcp', label: 'MCP', icon: '🏠' },
   { to: '/rag', label: '知识库', icon: '🏠' },
   // 在这里添加更多导航项

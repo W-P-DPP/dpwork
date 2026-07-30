@@ -3,6 +3,7 @@ import { type SDKSessionInfo,SessionMessage } from "@anthropic-ai/claude-agent-s
 
 interface ImportMetaEnv {
   readonly VITE_APP_NAME: string
+  readonly VITE_APP_ID: string
 }
 
 interface ImportMeta {
@@ -55,6 +56,10 @@ declare global {
       isMaximized: () => Promise<boolean>
       close: () => void
       onStateChanged: (callback: (isMaximized: boolean) => void) => () => void
+    }
+    skills: {
+      download: (filePath: string, skillKey: string) => Promise<{ success: boolean }>
+      delete: (folders: string[]) => Promise<{ success: boolean }>
     }
   }
 }

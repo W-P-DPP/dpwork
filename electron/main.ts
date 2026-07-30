@@ -2,6 +2,8 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import fs from 'node:fs'
+import os from 'node:os'
 
 const require = createRequire(import.meta.url)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -150,6 +152,55 @@ ipcMain.on('send-prompt', async (event, config: {
   } catch (err: any) {
     sender.send('send-prompt-error', err?.message ?? String(err))
   }
+})
+
+// ── 技能下载 IPC ──
+ipcMain.handle('skill-download', async (_event, filePath: string, skillKey: string) => {
+  const { downloadFile } = await import('../utils/node/download')
+  const { extractZip } = await import('../utils/node/extract')
+
+  const baseUrl = process.env.VITE_FILE_STATIC_PREFIX ?? ''
+  const url = `${baseUrl}/${filePath}`
+  const tmpFile = path.join(os.tmpdir(), `skill-${Date.now()}.zip`)
+  const skillsDir = path.join(os.homedir(), '.claude', 'skills')
+  const skillDir = path.join(skillsDir, skillKey)
+
+  // 重复安装时先清理旧目录
+  if (fs.existsSync(skillDir)) {
+    fs.rmSync(skillDir, { recursive: true, force: true })
+  }
+
+  await downloadFile(url, tmpFile)
+  await extractZip(tmpFile, skillsDir)
+  fs.unlinkSync(tmpFile)
+
+  return { success: true }
+})
+
+// ── 技能删除 IPC ──
+ipcMain.handle('skill-delete', async (_event,  folders: string[]) => {
+  const skillsDir = path.join(os.homedir(), '.claude', 'skills')
+  // const skillDir = path.join(skillsDir, skillKey)
+
+
+  // if (!fs.existsSync(skillDir)) {
+  //   return { success: true }
+  // }
+
+  // 删除 folders 中指定的子目录
+  if (folders && folders.length > 0) {
+    for (const folder of folders) {
+      const folderPath = path.join(skillsDir, folder)
+      if (fs.existsSync(folderPath)) {
+        fs.rmSync(folderPath, { recursive: true, force: true })
+      }
+    }
+  }
+
+  // 删除 skill 目录本身（清理剩余文件）
+  // fs.rmSync(skillDir, { recursive: true, force: true })
+
+  return { success: true }
 })
 
 app.whenReady().then(createWindow)

@@ -50,6 +50,14 @@ contextBridge.exposeInMainWorld('env', {
 })
 
 // 通过 IPC 调用 main process，避免 preload 直接依赖 claude-agent-sdk
+// 技能下载 API
+contextBridge.exposeInMainWorld('skills', {
+  download: (filePath: string, skillKey: string) =>
+    ipcRenderer.invoke('skill-download', filePath, skillKey),
+  delete: (folders: string[]) =>
+    ipcRenderer.invoke('skill-delete', folders),
+})
+
 contextBridge.exposeInMainWorld('claude', {
   testSDK: () => ipcRenderer.invoke('test-sdk'),
 

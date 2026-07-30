@@ -115,6 +115,12 @@ ipcMain.on('test-sdk-stream', async (event) => {
   }
 })
 
+// 获取支持的指令列表
+ipcMain.handle('supportedCommands', async () => {
+  const { getSupportedCommands } = await import('../node/useAnthropic')
+  return getSupportedCommands()
+})
+
 // 获取会话历史
 ipcMain.handle('listSession',async ()=>{
     const { listSession } = await import('../node/useAnthropic')

@@ -1,4 +1,4 @@
-import { query, listSessions, getSessionMessages, type SDKSessionInfo,SessionMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query, listSessions, getSessionMessages, startup, type SDKSessionInfo, type SessionMessage, type SlashCommand } from "@anthropic-ai/claude-agent-sdk";
 import type { UseAnthropic } from "../type/useAnthropic";
 
 
@@ -166,4 +166,18 @@ export async function getSessionMessage(session:SDKSessionInfo|null =null):Promi
        return messages
     }
     return null
+}
+
+/**
+ * 获取当前可用的所有 slash 指令列表（包括 Claude Code 内置指令和用户安装的 skills）
+ * 使用 startup() 预热子进程后立即获取指令，不发送实际 prompt
+ */
+export async function getSupportedCommands(): Promise<SlashCommand[]> {
+    const warm = await startup()
+    try {
+        const q = warm.query(' ')
+        return await q.supportedCommands()
+    } finally {
+        warm.close()
+    }
 }

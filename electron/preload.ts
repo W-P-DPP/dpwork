@@ -61,6 +61,9 @@ contextBridge.exposeInMainWorld('skills', {
 contextBridge.exposeInMainWorld('claude', {
   testSDK: () => ipcRenderer.invoke('test-sdk'),
 
+  /** 获取可用的 slash 指令列表 */
+  supportedCommands: () => ipcRenderer.invoke('supportedCommands'),
+
   /** 流式调用：每收到一个 chunk 就回调 onChunk，出错回调 onError，完成后回调 onDone */
   testSDKStream: (
     onChunk: (chunk: string) => void,

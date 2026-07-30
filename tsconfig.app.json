@@ -25,9 +25,10 @@
 
     "ignoreDeprecations": "6.0",
     "baseUrl": ".",
-    "paths": {
-      "@/*": ["./src/*"]
-    }
+     "paths": {
+       "@/*": ["./src/*"],
+       "~/*": ["./*"]
+     }
   },
-  "include": ["src", "utils/node"]
+  "include": ["src", "utils/node", "shared"]
 }

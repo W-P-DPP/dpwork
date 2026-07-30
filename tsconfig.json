@@ -28,7 +28,7 @@
        "~/*": ["./*"]
      }
   },
-  "include": ["src", "electron","node","type", "utils/node"],
+  "include": ["src", "electron","node","type", "utils/node", "shared"],
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" },

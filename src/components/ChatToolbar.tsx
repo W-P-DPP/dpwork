@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { Paperclip, Zap, Bot, Upload } from 'lucide-react'
+import { Paperclip, Zap, Bot, Upload, Wand2, Wrench, ChevronRight } from 'lucide-react'
 import {
   Popover,
   PopoverTrigger,
@@ -8,6 +8,7 @@ import {
   PopoverTitle,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { Button } from './ui/button'
 
 // ======================== Types ========================
 
@@ -32,6 +33,18 @@ export interface ModeOption {
   /** 展示名称 */
   displayName: string
   /** 模式说明 */
+  description?: string
+}
+
+export interface SkillOption {
+  value: string
+  displayName: string
+  description?: string
+}
+
+export interface ToolOption {
+  value: string
+  displayName: string
   description?: string
 }
 
@@ -90,6 +103,17 @@ export const DEFAULT_MODES: ModeOption[] = [
   },
 ]
 
+// export const DEFAULT_TOOLS: ToolOption[] = [
+//   { value: 'Read', displayName: 'Read', description: '读取文件' },
+//   { value: 'Write', displayName: 'Write', description: '写入文件' },
+//   { value: 'Edit', displayName: 'Edit', description: '编辑文件' },
+//   { value: 'Glob', displayName: 'Glob', description: '文件模式匹配' },
+//   { value: 'Grep', displayName: 'Grep', description: '内容搜索' },
+//   { value: 'Bash', displayName: 'Bash', description: '执行命令' },
+//   { value: 'WebSearch', displayName: 'WebSearch', description: '网络搜索' },
+//   { value: 'WebFetch', displayName: 'WebFetch', description: '获取网页内容' },
+// ]
+
 // ======================== Props ========================
 
 interface ChatToolbarProps {
@@ -101,10 +125,20 @@ interface ChatToolbarProps {
   models?: ModelOption[]
   /** 可用模式列表 */
   modes?: ModeOption[]
+  /** 可用技能列表 */
+  skills?: SkillOption[]
+  /** 可用工具列表 */
+  tools?: ToolOption[]
   /** 模型切换回调 */
   onModelChange?: (model: string) => void
   /** 模式切换回调 */
   onModeChange?: (mode: string) => void
+  /** 技能选择回调 */
+  onSkillSelect?: (skill: string) => void
+  /** 工具选择回调 */
+  onToolSelect?: (tool: string) => void
+  /** 前往工具市场回调 */
+  onNavigateMarket?: () => void
   /** 文件选择回调 */
   onFileSelect?: (files: FileList) => void
   /** 是否禁用 */
@@ -126,8 +160,13 @@ function ChatToolbar({
   selectedMode = DEFAULT_MODES[0].value,
   models = DEFAULT_MODELS,
   modes = DEFAULT_MODES,
+  skills = [],
+  tools = [],
   onModelChange,
   onModeChange,
+  onSkillSelect,
+  onToolSelect,
+  onNavigateMarket,
   onFileSelect,
   disabled = false,
   className,
@@ -142,6 +181,29 @@ function ChatToolbar({
 
   // ---- 模型 popover 状态 ----
   const [modelOpen, setModelOpen] = useState(false)
+
+  // ---- 技能 popover 状态 ----
+  const [skillOpen, setSkillOpen] = useState(false)
+  const skillTimerRef = useRef<ReturnType<typeof setTimeout>>()
+
+  // ---- 工具 popover 状态 ----
+  const [toolOpen, setToolOpen] = useState(false)
+  const toolTimerRef = useRef<ReturnType<typeof setTimeout>>()
+
+  const handleSkillEnter = () => {
+    clearTimeout(skillTimerRef.current)
+    setSkillOpen(true)
+  }
+  const handleSkillLeave = () => {
+    skillTimerRef.current = setTimeout(() => setSkillOpen(false), 150)
+  }
+  const handleToolEnter = () => {
+    clearTimeout(toolTimerRef.current)
+    setToolOpen(true)
+  }
+  const handleToolLeave = () => {
+    toolTimerRef.current = setTimeout(() => setToolOpen(false), 150)
+  }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -166,15 +228,15 @@ function ChatToolbar({
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
             extOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
           )}
-          aria-label="扩展功能"
-          title="扩展功能"
+          // aria-label="扩展功能"
+          // title="扩展功能"
         >
           <Paperclip className="size-4" />
         </PopoverTrigger>
         <PopoverContent className="w-56">
-          <PopoverHeader>
+          {/* <PopoverHeader>
             <PopoverTitle>扩展功能</PopoverTitle>
-          </PopoverHeader>
+          </PopoverHeader> */}
           <div className="flex flex-col gap-1">
             <button
               className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
@@ -190,6 +252,98 @@ function ChatToolbar({
               onChange={handleFileChange}
               multiple
             />
+
+            {/* 技能选择器 */}
+            <Popover open={skillOpen} onOpenChange={setSkillOpen}>
+              <PopoverTrigger
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer w-full"
+                onMouseEnter={handleSkillEnter}
+                onMouseLeave={handleSkillLeave}
+              >
+                <Wand2 className="size-4" />
+                <span className="flex-1 text-left">技能</span>
+                <ChevronRight className="size-3.5 shrink-0 text-gray-400" />
+              </PopoverTrigger>
+              <PopoverContent
+                className="w-56"
+                side="right"
+                align="start"
+                sideOffset={8}
+                onMouseEnter={handleSkillEnter}
+                onMouseLeave={handleSkillLeave}
+              >
+                <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto">
+                  {skills.length === 0 ? (
+                    <span className="px-2 py-3 text-xs text-gray-400">暂无可用技能</span>
+                  ) : (
+                    skills.map((skill) => (
+                      <button
+                        key={skill.value}
+                        className="flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                        onClick={() => {
+                          onSkillSelect?.(skill.value)
+                          setSkillOpen(false)
+                          setExtOpen(false)
+                        }}
+                      >
+                        <span className="text-sm text-gray-700 dark:text-gray-300">
+                          {skill.displayName}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {/* 工具选择器 */}
+            <Popover open={toolOpen} onOpenChange={setToolOpen}>
+              <PopoverTrigger
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer w-full"
+                onMouseEnter={handleToolEnter}
+                onMouseLeave={handleToolLeave}
+              >
+                <Wrench className="size-4" />
+                <span className="flex-1 text-left">工具</span>
+                <ChevronRight className="size-3.5 shrink-0 text-gray-400" />
+              </PopoverTrigger>
+              <PopoverContent
+                className="w-56"
+                side="right"
+                align="start"
+                sideOffset={8}
+                onMouseEnter={handleToolEnter}
+                onMouseLeave={handleToolLeave}
+              >
+                {/* <PopoverHeader>
+                  <PopoverTitle>选择工具</PopoverTitle>
+                </PopoverHeader> */}
+                <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto">
+                  {tools.length?tools.map((tool) => (
+                    <button
+                      key={tool.value}
+                      className="flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                      onClick={() => {
+                        onToolSelect?.(tool.value)
+                        setToolOpen(false)
+                        setExtOpen(false)
+                      }}
+                    >
+                      <span className="text-sm text-gray-700 dark:text-gray-300">
+                        {tool.displayName}
+                      </span>
+                      {/* {tool.description && (
+                        <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                          {tool.description}
+                        </span>
+                      )} */}
+                    </button>
+                  )):(
+                    <Button onClick={onNavigateMarket}>前往工具市场</Button>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </PopoverContent>
       </Popover>

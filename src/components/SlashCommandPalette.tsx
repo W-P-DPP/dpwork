@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import {BUILTIN_NAMES} from '~/shared/constant'
 
 // ======================== Types ========================
 
@@ -35,23 +36,15 @@ export function fuzzyMatch(query: string, target: string): boolean {
   return qi === query.length
 }
 
+
+
 /** 按名称区分内置指令与自定义 skills */
 function groupCommands(commands: CommandItemData[]) {
-  const builtinNames = new Set([
-    'help', 'clear', 'compact', 'fast', 'config', 'cost',
-    'context', 'init', 'doctor', 'memory', 'permissions',
-    'status', 'review', 'security-review', 'simplify',
-    'agents', 'workflows', 'tasks', 'mcp', 'ide',
-    'export', 'resume', 'login', 'logout', 'upgrade',
-    'release-notes', 'loop', 'output-style', 'model',
-    'add-dir', 'usage',
-  ])
-
   const builtins: CommandItemData[] = []
   const custom: CommandItemData[] = []
 
   for (const cmd of commands) {
-    if (builtinNames.has(cmd.name)) {
+    if (BUILTIN_NAMES.has(cmd.name)) {
       builtins.push(cmd)
     } else {
       custom.push(cmd)

@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import { useState, useRef, useCallback, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ArrowUp, Sparkles, X } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -7,9 +8,10 @@ import ChatToolbar, {
   type ModeOption,
 } from '@/components/ChatToolbar'
 import SlashCommandPalette, {
-  type CommandItemData,
-  fuzzyMatch,
+  fuzzyMatch
 } from '@/components/SlashCommandPalette'
+import { useCommandsStore } from '@/store/commands'
+import { BUILTIN_NAMES } from '~/shared/constant'
 
 interface ChatInputProps {
   rows?: number
@@ -48,9 +50,10 @@ function ChatInput({
   onFileSelect,
   onOptimize,
 }: ChatInputProps) {
-  // ---- 指令列表 ----
-  const [commands, setCommands] = useState<CommandItemData[]>([])
-  const [commandsLoaded, setCommandsLoaded] = useState(false)
+  // ---- 从 store 读取指令列表 ----
+  const commands = useCommandsStore((s) => s.commands)
+  const commandsLoaded = useCommandsStore((s) => s.loaded)
+  const skillOptions = useCommandsStore((s) => s.skills)
 
   // ---- 斜杠指令状态 ----
   const [slashOpen, setSlashOpen] = useState(false)
@@ -61,34 +64,26 @@ function ChatInput({
   // ---- 已选中的指令 tags ----
   const [selectedTags, setSelectedTags] = useState<string[]>([])
 
+  // ---- 已选中的文件 ----
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+
   // ---- refs ----
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const paletteRef = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
 
-  // ---- 加载指令列表 ----
-  useEffect(() => {
-    window.claude
-      .supportedCommands()
-      .then((cmds) =>
-        setCommands(
-          cmds.map((c) => ({
-            name: c.name,
-            description: c.description,
-            argumentHint: c.argumentHint,
-            aliases: c.aliases,
-          }))
-        )
-      )
-      .catch(() => setCommands([]))
-      .finally(() => setCommandsLoaded(true))
-  }, [])
-
-  // ---- 过滤后的指令列表 ----
+  // ---- 过滤后的指令列表（供 SlashCommandPalette 使用） ----
   const filteredCommands = useMemo(() => {
-    if (!slashQuery) return commands
-    const q = slashQuery.toLowerCase()
-    return commands.filter((cmd) => fuzzyMatch(q, cmd.name))
+    const list = slashQuery
+      ? commands.filter((cmd) => fuzzyMatch(slashQuery.toLowerCase(), cmd.name))
+      : commands
+    // 按内置优先排序，与 SlashCommandPalette 的分组渲染顺序一致
+    return [...list].sort((a, b) => {
+      const aIsBuiltin = BUILTIN_NAMES.has(a.name) ? 0 : 1
+      const bIsBuiltin = BUILTIN_NAMES.has(b.name) ? 0 : 1
+      return aIsBuiltin - bIsBuiltin
+    })
   }, [commands, slashQuery])
 
   // ---- 检测 / 输入 ----
@@ -154,6 +149,17 @@ function ChatInput({
     setSelectedTags((prev) => prev.filter((_, i) => i !== index))
   }
 
+  // ---- 文件选择 ----
+  const handleFileSelect = (files: FileList) => {
+    setSelectedFiles((prev) => [...prev, ...Array.from(files)])
+    onFileSelect?.(files)
+  }
+
+  // ---- 移除文件 ----
+  const handleRemoveFile = (index: number) => {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index))
+  }
+
   // ---- 关闭面板 ----
   const handleClosePalette = useCallback(() => {
     setSlashOpen(false)
@@ -170,6 +176,7 @@ function ChatInput({
     if (!fullMessage) return
     onChange('')
     setSelectedTags([])
+    setSelectedFiles([])
     onSend(fullMessage)
   }
 
@@ -205,13 +212,13 @@ function ChatInput({
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      if (!disabled && (value.trim() || selectedTags.length > 0)) {
+      if (!disabled && (value.trim() || selectedTags.length > 0 || selectedFiles.length > 0)) {
         handleSend()
       }
     }
   }
 
-  const canSend = !disabled && (value.trim() || selectedTags.length > 0)
+  const canSend = !disabled && (value.trim() || selectedTags.length > 0 || selectedFiles.length > 0)
 
   return (
     <div className={cn('w-full pb-4 px-4', className)}>
@@ -234,18 +241,35 @@ function ChatInput({
           {/* 输入区容器 */}
           <div className="flex flex-col bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl shadow-sm px-4 py-3">
             {/* ======== Tag 栏 ======== */}
-            {selectedTags.length > 0 && (
+            {(selectedTags.length > 0 || selectedFiles.length > 0) && (
               <div className="flex flex-wrap gap-1.5 mb-2">
+                {/* 指令 tags */}
                 {selectedTags.map((tag, i) => (
                   <span
-                    key={`${tag}-${i}`}
-                    className="inline-flex items-center gap-1 rounded-md bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-xs font-medium text-gray-700 dark:text-gray-300"
+                    key={`cmd-${tag}-${i}`}
+                    className="inline-flex items-center gap-1 rounded-md bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300"
                   >
                     {tag.replace(/^\//, '')}
                     <button
                       onClick={() => handleRemoveTag(i)}
-                      className="ml-0.5 rounded-sm p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer"
+                      className="ml-0.5 rounded-sm p-0.5 hover:bg-blue-200 dark:hover:bg-blue-800 cursor-pointer"
                       aria-label={`移除 ${tag}`}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                {/* 文件 tags */}
+                {selectedFiles.map((file, i) => (
+                  <span
+                    key={`file-${file.name}-${i}`}
+                    className="inline-flex items-center gap-1 rounded-md bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 px-2 py-0.5 text-xs font-medium text-green-700 dark:text-green-300"
+                  >
+                    {file.name}
+                    <button
+                      onClick={() => handleRemoveFile(i)}
+                      className="ml-0.5 rounded-sm p-0.5 hover:bg-green-200 dark:hover:bg-green-800 cursor-pointer"
+                      aria-label={`移除 ${file.name}`}
                     >
                       <X className="size-3" />
                     </button>
@@ -262,7 +286,7 @@ function ChatInput({
               onKeyDown={handleKeyDown}
               onClick={handleCursorChange}
               onKeyUp={handleCursorChange}
-              placeholder={selectedTags.length > 0 ? '输入补充说明...' : placeholder}
+              placeholder={selectedTags.length > 0 || selectedFiles.length > 0 ? '输入补充说明...' : placeholder}
               rows={rows || 5}
               disabled={disabled}
               className="flex-1 border-0 shadow-none resize-none max-h-60 overflow-y-auto bg-transparent text-sm placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 py-0 px-0"
@@ -275,9 +299,12 @@ function ChatInput({
                 selectedMode={selectedMode}
                 models={models}
                 modes={modes}
+                skills={skillOptions}
                 onModelChange={onModelChange}
                 onModeChange={onModeChange}
-                onFileSelect={onFileSelect}
+                onSkillSelect={(skill) => setSelectedTags((prev) => [...prev, skill])}
+                onNavigateMarket={() => navigate('/mcp')}
+                onFileSelect={handleFileSelect}
                 disabled={disabled}
               />
 

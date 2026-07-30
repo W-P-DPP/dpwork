@@ -8,11 +8,11 @@ function Home() {
   const navigate = useNavigate()
   const clear = useChatStore((s) => s.clear)
 
-  const handleSend = () => {
-    if (!inputValue.trim()) return
+  const handleSend = (message: string) => {
+    if (!message.trim()) return
     // 清空上一次会话的状态，确保新对话从干净状态开始
     clear()
-    navigate('/chat', { state: { message: inputValue.trim() } })
+    navigate('/chat', { state: { message: message.trim() } })
   }
 
   return (

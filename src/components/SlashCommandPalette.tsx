@@ -1,44 +1,42 @@
-import { Slash } from 'lucide-react'
-import {
-  Command,
-  CommandInput,
-  CommandList,
-  CommandEmpty,
-  CommandGroup,
-  CommandItem,
-  CommandShortcut,
-} from '@/components/ui/command'
+import { cn } from '@/lib/utils'
 
 // ======================== Types ========================
 
 /** 指令数据项（对应 SDK 的 SlashCommand 类型） */
 export interface CommandItemData {
-  /** 指令名（不含 "/"） */
   name: string
-  /** 功能描述 */
   description: string
-  /** 参数提示 */
   argumentHint: string
-  /** 别名列表 */
   aliases?: string[]
 }
 
 // ======================== Props ========================
 
 interface SlashCommandPaletteProps {
-  /** 选中指令回调，返回完整指令文本（含 "/"） */
+  /** 选中回调（返回 "/name " 格式的指令文本） */
   onSelect: (commandText: string) => void
-  /** 可用指令列表 */
+  /** 已过滤的指令列表 */
   commands: CommandItemData[]
-  /** 初始搜索关键词（用户已输入在 / 之后的文本） */
-  initialQuery?: string
+  /** 键盘高亮索引（-1 = 无高亮） */
+  selectedIndex: number
 }
 
 // ======================== Helpers ========================
 
-/** 将指令按来源分组（内置指令 vs 自定义 skills） */
+/** 模糊匹配：query 中每个字符按顺序在 target 中出现即匹配 */
+export function fuzzyMatch(query: string, target: string): boolean {
+  if (!query) return true
+  let qi = 0
+  for (let ti = 0; ti < target.length && qi < query.length; ti++) {
+    if (target[ti].toLowerCase() === query[qi].toLowerCase()) {
+      qi++
+    }
+  }
+  return qi === query.length
+}
+
+/** 按名称区分内置指令与自定义 skills */
 function groupCommands(commands: CommandItemData[]) {
-  // 常见的 Claude Code 内置指令名
   const builtinNames = new Set([
     'help', 'clear', 'compact', 'fast', 'config', 'cost',
     'context', 'init', 'doctor', 'memory', 'permissions',
@@ -65,94 +63,121 @@ function groupCommands(commands: CommandItemData[]) {
 
 // ======================== Component ========================
 
-/**
- * 斜杠指令面板
- *
- * 基于 cmdk Command，展示可用的 Claude 指令列表，
- * 支持搜索过滤、键盘导航和点击选择。
- * 由父组件（ChatInput）控制显示/隐藏和定位。
- */
 function SlashCommandPalette({
   onSelect,
   commands,
-  initialQuery = '',
+  selectedIndex,
 }: SlashCommandPaletteProps) {
   const { builtins, custom } = groupCommands(commands)
+  const isEmpty = builtins.length === 0 && custom.length === 0
 
-  const handleSelect = (name: string) => {
+  const handleClick = (name: string) => {
     onSelect(`/${name} `)
   }
 
   return (
-    <Command className="border border-gray-200 dark:border-gray-700 shadow-lg rounded-xl">
-      <CommandInput
-        defaultValue={initialQuery}
-        placeholder="搜索指令..."
-        className="h-9"
-        autoFocus
-      />
-      <CommandList>
-        <CommandEmpty>无匹配指令</CommandEmpty>
+    <div className="flex flex-col bg-popover text-popover-foreground">
+      {isEmpty ? (
+        <div className="py-6 text-center text-sm text-muted-foreground">
+          无匹配指令
+        </div>
+      ) : (
+        <div className="overflow-y-auto max-h-72 p-1">
+          {builtins.length > 0 && (
+            <div>
+              <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                内置指令
+              </div>
+              {builtins.map((cmd, i) => {
+                  const tooltip = [
+                    `/${cmd.name}`,
+                    cmd.description,
+                    cmd.argumentHint,
+                    cmd.aliases?.length ? `别名: ${cmd.aliases.join(', ')}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join('\n')
 
-        {builtins.length > 0 && (
-          <CommandGroup heading="内置指令">
-            {builtins.map((cmd) => (
-              <CommandItem
-                key={cmd.name}
-                value={cmd.name}
-                keywords={[cmd.name, ...(cmd.aliases ?? [])]}
-                onSelect={() => handleSelect(cmd.name)}
-                className="cursor-pointer"
-              >
-                <Slash className="size-3.5 shrink-0 text-muted-foreground" />
-                <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-medium truncate">
+                  return (
+                <button
+                  key={cmd.name}
+                  onClick={() => handleClick(cmd.name)}
+                  title={tooltip}
+                  className={cn(
+                    'w-full flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-left cursor-pointer',
+                    selectedIndex === i
+                      ? 'bg-accent text-accent-foreground'
+                      : 'hover:bg-muted'
+                  )}
+                >
+                  <span className="text-sm font-medium truncate shrink-0">
                     /{cmd.name}
                   </span>
                   {cmd.description && (
-                    <span className="text-[11px] text-muted-foreground truncate">
+                    <span className="text-xs text-muted-foreground truncate">
                       {cmd.description}
                     </span>
                   )}
-                </div>
-                {cmd.argumentHint && (
-                  <CommandShortcut>{cmd.argumentHint}</CommandShortcut>
-                )}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
+                  {cmd.argumentHint && (
+                    <span className="ml-auto text-xs text-muted-foreground shrink-0">
+                      {cmd.argumentHint}
+                    </span>
+                  )}
+                </button>
+                  )
+                })}
+            </div>
+          )}
 
-        {custom.length > 0 && (
-          <CommandGroup heading="自定义 Skills">
-            {custom.map((cmd) => (
-              <CommandItem
-                key={cmd.name}
-                value={cmd.name}
-                keywords={[cmd.name, ...(cmd.aliases ?? [])]}
-                onSelect={() => handleSelect(cmd.name)}
-                className="cursor-pointer"
-              >
-                <Slash className="size-3.5 shrink-0 text-muted-foreground" />
-                <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-medium truncate">
-                    /{cmd.name}
-                  </span>
-                  {cmd.description && (
-                    <span className="text-[11px] text-muted-foreground truncate">
-                      {cmd.description}
+          {custom.length > 0 && (
+            <div>
+              <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                自定义 Skills
+              </div>
+              {custom.map((cmd, i) => {
+                const idx = builtins.length + i
+                const tooltip = [
+                  `/${cmd.name}`,
+                  cmd.description,
+                  cmd.argumentHint,
+                  cmd.aliases?.length ? `别名: ${cmd.aliases.join(', ')}` : '',
+                ]
+                  .filter(Boolean)
+                  .join('\n')
+
+                return (
+                  <button
+                    key={cmd.name}
+                    onClick={() => handleClick(cmd.name)}
+                    title={tooltip}
+                    className={cn(
+                      'w-full flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-left cursor-pointer',
+                      selectedIndex === idx
+                        ? 'bg-accent text-accent-foreground'
+                        : 'hover:bg-muted'
+                    )}
+                  >
+                    <span className="text-sm font-medium truncate shrink-0">
+                      /{cmd.name}
                     </span>
-                  )}
-                </div>
-                {cmd.argumentHint && (
-                  <CommandShortcut>{cmd.argumentHint}</CommandShortcut>
-                )}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
-      </CommandList>
-    </Command>
+                    {cmd.description && (
+                      <span className="text-xs text-muted-foreground truncate">
+                        {cmd.description}
+                      </span>
+                    )}
+                    {/* {cmd.argumentHint && (
+                      <span className="ml-auto text-xs text-muted-foreground shrink-0">
+                        {cmd.argumentHint}
+                      </span>
+                    )} */}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 

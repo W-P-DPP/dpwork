@@ -276,11 +276,8 @@ function Chat() {
   }
 
   // ---- 从输入框发送后续消息 ----
-  const handleInputSend = () => {
-    if (!inputValue.trim()) return
-    const text = inputValue.trim()
-    setInputValue('')
-    handleSend(text)
+  const handleInputSend = (message: string) => {
+    handleSend(message)
   }
 
   // ======================== 消息列表渲染 ========================

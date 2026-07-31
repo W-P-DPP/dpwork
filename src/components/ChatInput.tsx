@@ -12,26 +12,9 @@ import SlashCommandPalette, {
 } from '@/components/SlashCommandPalette'
 import { useCommandsStore } from '@/store/commands'
 import { BUILTIN_NAMES } from '~/shared/constant'
+import { DEFAULT_PERMISSION } from '~/shared/constant/App'
+import type {NAPP} from "~/type/App"
 
-interface ChatInputProps {
-  rows?: number
-  value: string
-  onChange: (value: string) => void
-  /** 发送消息回调，传入完整消息文本 */
-  onSend: (message: string) => void
-  placeholder?: string
-  disabled?: boolean
-  className?: string
-
-  selectedModel?: string
-  selectedMode?: string
-  models?: ModelOption[]
-  modes?: ModeOption[]
-  onModelChange?: (model: string) => void
-  onModeChange?: (mode: string) => void
-  onFileSelect?: (files: FileList) => void
-  onOptimize?: () => void
-}
 
 function ChatInput({
   rows,
@@ -42,14 +25,24 @@ function ChatInput({
   disabled = false,
   className,
   selectedModel,
-  selectedMode,
+  selectedPermission: selectedPermissionProp,
   models,
   modes,
   onModelChange,
-  onModeChange,
+  onPermissionChange,
   onFileSelect,
   onOptimize,
-}: ChatInputProps) {
+}: NAPP.ChatInputProps) {
+  // ---- 内部状态：权限 ----
+  const [selectedPermission, setSelectedPermission] = useState(
+    selectedPermissionProp ?? DEFAULT_PERMISSION[0].name
+  )
+
+  // ---- 权限切换处理 ----
+  const handlePermissionChange = (permission: string) => {
+    setSelectedPermission(permission)
+    onPermissionChange?.(permission)
+  }
   // ---- 从 store 读取指令列表 ----
   const commands = useCommandsStore((s) => s.commands)
   const commandsLoaded = useCommandsStore((s) => s.loaded)
@@ -296,12 +289,12 @@ function ChatInput({
             <div className="flex items-center justify-between mt-2">
               <ChatToolbar
                 selectedModel={selectedModel}
-                selectedMode={selectedMode}
+                selectedPermission={selectedPermission}
                 models={models}
                 modes={modes}
                 skills={skillOptions}
                 onModelChange={onModelChange}
-                onModeChange={onModeChange}
+                onPermissionChange={handlePermissionChange}
                 onSkillSelect={(skill) => setSelectedTags((prev) => [...prev, skill])}
                 onNavigateMarket={() => navigate('/mcp')}
                 onFileSelect={handleFileSelect}

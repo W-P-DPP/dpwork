@@ -36,7 +36,7 @@ function TitleBar({ appName = import.meta.env.VITE_APP_NAME, children }: TitleBa
   return (
     <header
       className="titlebar fixed top-0 left-0 right-0 z-50 flex items-center h-10 select-none"
-      style={{ ['-webkit-app-region' as any]: 'drag' }}
+      style={{ ['WebkitAppRegion' as any]: 'drag' }}
     >
       {/* ── 左侧：应用名称 + 自定义菜单 ── */}
       <div className="flex items-center gap-1 h-full pl-3">
@@ -57,7 +57,7 @@ function TitleBar({ appName = import.meta.env.VITE_APP_NAME, children }: TitleBa
           type="button"
           onClick={handleMinimize}
           className="no-drag win-control-btn"
-          style={{ ['-webkit-app-region' as any]: 'no-drag' }}
+          style={{ ['WebkitAppRegion' as any]: 'no-drag' }}
           aria-label="最小化"
           title="最小化"
         >
@@ -71,7 +71,7 @@ function TitleBar({ appName = import.meta.env.VITE_APP_NAME, children }: TitleBa
           type="button"
           onClick={handleToggleMaximize}
           className="no-drag win-control-btn"
-          style={{ ['-webkit-app-region' as any]: 'no-drag' }}
+          style={{ ['WebkitAppRegion' as any]: 'no-drag' }}
           aria-label={isMaximized ? '还原' : '最大化'}
           title={isMaximized ? '还原' : '最大化'}
         >
@@ -92,7 +92,7 @@ function TitleBar({ appName = import.meta.env.VITE_APP_NAME, children }: TitleBa
           type="button"
           onClick={handleClose}
           className="no-drag win-control-btn win-control-close"
-          style={{ ['-webkit-app-region' as any]: 'no-drag' }}
+          style={{ ['WebkitAppRegion' as any]: 'no-drag' }}
           aria-label="关闭"
           title="关闭"
         >

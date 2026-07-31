@@ -3,4 +3,69 @@ export namespace NAPP{
     enum EChatStatus {
         
     }
+    enum EPermission{
+        default="default",
+        acceptEdits="acceptEdits",
+        dontAsk="dontAsk",
+        bypassPermissions="bypassPermissions",
+        plan="plan",
+    }
+    type TPermissionModels = 'default'|"dontAsk"|"acceptEdits"|"bypassPermissions"|"plan"
+
+    interface IPermission {
+        name:TPermissionModels,
+        description:string
+    }
+
+    interface ChatInputProps {
+      rows?: number
+      value: string
+      onChange: (value: string) => void
+      /** 发送消息回调，传入完整消息文本 */
+      onSend: (message: string) => void
+      placeholder?: string
+      disabled?: boolean
+      className?: string
+    
+      selectedModel?: string
+      selectedPermission?: string
+      models?: ModelOption[]
+      modes?: ModeOption[]
+      onModelChange?: (model: string) => void
+      onPermissionChange?: (mode: string) => void
+      onFileSelect?: (files: FileList) => void
+      onOptimize?: () => void
+    }
+    interface ChatToolbarProps {
+      /** 当前选中的模型 */
+      selectedModel?: string
+      /** 当前选中的权限 */
+      selectedPermission?: string
+      /** 可用模型列表 */
+      models?: ModelOption[]
+      /** 可用模式列表 */
+      modes?: ModeOption[]
+      /** 权限列表 */
+      permission?: NAPP.IPermission[]
+      /** 可用技能列表 */
+      skills?: SkillOption[]
+      /** 可用工具列表 */
+      tools?: ToolOption[]
+      /** 模型切换回调 */
+      onModelChange?: (model: string) => void
+      /** 权限切换回调 */
+      onPermissionChange?: (permission: string) => void
+      /** 技能选择回调 */
+      onSkillSelect?: (skill: string) => void
+      /** 工具选择回调 */
+      onToolSelect?: (tool: string) => void
+      /** 前往工具市场回调 */
+      onNavigateMarket?: () => void
+      /** 文件选择回调 */
+      onFileSelect?: (files: FileList) => void
+      /** 是否禁用 */
+      disabled?: boolean
+      /** 额外的 className */
+      className?: string
+    }
 }

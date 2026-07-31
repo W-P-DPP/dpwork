@@ -9,6 +9,8 @@ import {
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { Button } from './ui/button'
+import type {NAPP} from "~/type/App"
+import  {DEFAULT_PERMISSION} from "~/shared/constant/App"
 
 // ======================== Types ========================
 
@@ -114,38 +116,7 @@ export const DEFAULT_MODES: ModeOption[] = [
 //   { value: 'WebFetch', displayName: 'WebFetch', description: '获取网页内容' },
 // ]
 
-// ======================== Props ========================
 
-interface ChatToolbarProps {
-  /** 当前选中的模型 */
-  selectedModel?: string
-  /** 当前选中的模式 */
-  selectedMode?: string
-  /** 可用模型列表 */
-  models?: ModelOption[]
-  /** 可用模式列表 */
-  modes?: ModeOption[]
-  /** 可用技能列表 */
-  skills?: SkillOption[]
-  /** 可用工具列表 */
-  tools?: ToolOption[]
-  /** 模型切换回调 */
-  onModelChange?: (model: string) => void
-  /** 模式切换回调 */
-  onModeChange?: (mode: string) => void
-  /** 技能选择回调 */
-  onSkillSelect?: (skill: string) => void
-  /** 工具选择回调 */
-  onToolSelect?: (tool: string) => void
-  /** 前往工具市场回调 */
-  onNavigateMarket?: () => void
-  /** 文件选择回调 */
-  onFileSelect?: (files: FileList) => void
-  /** 是否禁用 */
-  disabled?: boolean
-  /** 额外的 className */
-  className?: string
-}
 
 // ======================== Component ========================
 
@@ -157,20 +128,21 @@ interface ChatToolbarProps {
  */
 function ChatToolbar({
   selectedModel = DEFAULT_MODELS[0].value,
-  selectedMode = DEFAULT_MODES[0].value,
+  selectedPermission = DEFAULT_PERMISSION[0].name,
   models = DEFAULT_MODELS,
   modes = DEFAULT_MODES,
+  permission = DEFAULT_PERMISSION,
   skills = [],
   tools = [],
   onModelChange,
-  onModeChange,
+  onPermissionChange,
   onSkillSelect,
   onToolSelect,
   onNavigateMarket,
   onFileSelect,
   disabled = false,
   className,
-}: ChatToolbarProps) {
+}: NAPP.ChatToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // ---- 扩展 popover 状态 ----
@@ -215,7 +187,8 @@ function ChatToolbar({
   }
 
   const currentModel = models.find((m) => m.value === selectedModel)
-  const currentMode = modes.find((m) => m.value === selectedMode)
+  const currentMode = modes.find((m) => m.value === selectedPermission)
+  const currentPermission = permission.find((p) => p.name === selectedPermission)
 
   return (
     <div className={cn('flex items-center gap-1', className)}>
@@ -359,44 +332,44 @@ function ChatToolbar({
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
             modeOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
           )}
-          aria-label="切换模式"
-          title="切换模式"
+          aria-label="切换权限"
+          title="切换权限"
         >
           <Zap className="size-4" />
-          <span className="hidden sm:inline">{currentMode?.displayName ?? '默认'}</span>
+          <span className="hidden sm:inline">{currentPermission?.name}</span>
         </PopoverTrigger>
-        <PopoverContent className="w-48">
+        <PopoverContent className="w-56">
           <PopoverHeader>
-            <PopoverTitle>推理模式</PopoverTitle>
+            <PopoverTitle>权限模式</PopoverTitle>
           </PopoverHeader>
           <div className="flex flex-col gap-0.5">
-            {modes.map((mode) => (
+            {permission.map((p) => (
               <button
-                key={mode.value}
+                key={p.name}
                 className={cn(
                   'flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer',
-                  selectedMode === mode.value
+                  selectedPermission === p.name
                     ? 'bg-gray-100 dark:bg-gray-800'
                     : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                 )}
                 onClick={() => {
-                  onModeChange?.(mode.value)
+                  onPermissionChange?.(p.name)
                   setModeOpen(false)
                 }}
               >
                 <span
                   className={cn(
                     'text-sm',
-                    selectedMode === mode.value
+                    selectedPermission === p.name
                       ? 'text-gray-900 dark:text-gray-100 font-medium'
                       : 'text-gray-700 dark:text-gray-300'
                   )}
                 >
-                  {mode.displayName}
+                  {p.name}
                 </span>
-                {mode.description && (
+                {p.description && (
                   <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                    {mode.description}
+                    {p.description}
                   </span>
                 )}
               </button>

@@ -1,5 +1,11 @@
 
 export namespace NAPP{
+
+     interface ToolOption {
+  value: string
+  displayName: string
+  description?: string
+}
     enum EChatStatus {
         
     }

@@ -105,16 +105,7 @@ export const DEFAULT_MODES: ModeOption[] = [
   },
 ]
 
-// export const DEFAULT_TOOLS: ToolOption[] = [
-//   { value: 'Read', displayName: 'Read', description: '读取文件' },
-//   { value: 'Write', displayName: 'Write', description: '写入文件' },
-//   { value: 'Edit', displayName: 'Edit', description: '编辑文件' },
-//   { value: 'Glob', displayName: 'Glob', description: '文件模式匹配' },
-//   { value: 'Grep', displayName: 'Grep', description: '内容搜索' },
-//   { value: 'Bash', displayName: 'Bash', description: '执行命令' },
-//   { value: 'WebSearch', displayName: 'WebSearch', description: '网络搜索' },
-//   { value: 'WebFetch', displayName: 'WebFetch', description: '获取网页内容' },
-// ]
+
 
 
 
@@ -187,7 +178,6 @@ function ChatToolbar({
   }
 
   const currentModel = models.find((m) => m.value === selectedModel)
-  const currentMode = modes.find((m) => m.value === selectedPermission)
   const currentPermission = permission.find((p) => p.name === selectedPermission)
 
   return (

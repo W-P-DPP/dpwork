@@ -5,6 +5,12 @@
 /* 标题栏容器 */
 .titlebar {
   background-color: var(--background);
+  -webkit-app-region: drag;
+}
+
+/* 标题栏内可交互元素 - 禁止拖拽穿透 */
+.no-drag {
+  -webkit-app-region: no-drag;
 }
 
 /* ── 窗口控制按钮 ── */
@@ -46,6 +52,7 @@
   border-radius: 4px;
   transition: background-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
+  -webkit-app-region: no-drag;
 }
 
 .titlebar-menu-item:hover {

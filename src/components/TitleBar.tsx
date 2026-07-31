@@ -36,36 +36,28 @@ function TitleBar({ appName = import.meta.env.VITE_APP_NAME, children }: TitleBa
   return (
     <header
       className="titlebar fixed top-0 left-0 right-0 z-50 flex items-center h-10 select-none"
-      style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+      style={{ ['-webkit-app-region' as any]: 'drag' }}
     >
       {/* ── 左侧：应用名称 + 自定义菜单 ── */}
-      <div
-        className="flex items-center gap-1 h-full pl-3"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-      >
+      <div className="flex items-center gap-1 h-full pl-3">
         <span className="text-sm font-semibold text-foreground/80 tracking-tight">
           {appName}
         </span>
       </div>
 
       {/* ── 中间：自定义菜单区域（可交互） ── */}
-      <nav
-        className="flex items-center gap-0.5 h-full flex-1 pl-2"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-      >
+      <nav className="flex items-center gap-0.5 h-full flex-1 pl-2">
         {children}
       </nav>
 
       {/* ── 右侧：窗口控制按钮 ── */}
-      <div
-        className="flex items-center h-full ml-auto"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-      >
+      <div className="flex items-center h-full ml-auto">
         {/* 最小化 */}
         <button
           type="button"
           onClick={handleMinimize}
-          className="win-control-btn"
+          className="no-drag win-control-btn"
+          style={{ ['-webkit-app-region' as any]: 'no-drag' }}
           aria-label="最小化"
           title="最小化"
         >
@@ -78,7 +70,8 @@ function TitleBar({ appName = import.meta.env.VITE_APP_NAME, children }: TitleBa
         <button
           type="button"
           onClick={handleToggleMaximize}
-          className="win-control-btn"
+          className="no-drag win-control-btn"
+          style={{ ['-webkit-app-region' as any]: 'no-drag' }}
           aria-label={isMaximized ? '还原' : '最大化'}
           title={isMaximized ? '还原' : '最大化'}
         >
@@ -98,7 +91,8 @@ function TitleBar({ appName = import.meta.env.VITE_APP_NAME, children }: TitleBa
         <button
           type="button"
           onClick={handleClose}
-          className="win-control-btn win-control-close"
+          className="no-drag win-control-btn win-control-close"
+          style={{ ['-webkit-app-region' as any]: 'no-drag' }}
           aria-label="关闭"
           title="关闭"
         >

@@ -169,6 +169,19 @@ function formatTokens(n: number): string {
   return String(n)
 }
 
+/**
+ * 构造一个乐观的 user 消息对象（在 SDK 返回真实数据之前展示）
+ */
+function makeOptimisticUserMessage(text: string, sessionId?: string): SessionMessage {
+  return {
+    uuid: crypto.randomUUID(),
+    type: 'user',
+    session_id: sessionId ?? '',
+    message: { role: 'user', content: [{ type: 'text', text }] },
+    parent_tool_use_id: null,
+  } as SessionMessage
+}
+
 function Chat() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -180,9 +193,13 @@ function Chat() {
   const streamError = useChatStore((s) => s.streamError)
 
   const startStreaming = useChatStore((s) => s.startStreaming)
+  const appendMessage = useChatStore((s) => s.appendMessage)
   const appendStreamText = useChatStore((s) => s.appendStreamText)
   const stopStreaming = useChatStore((s) => s.stopStreaming)
   const setStreamError = useChatStore((s) => s.setStreamError)
+  const setMessages = useChatStore((s) => s.setMessages)
+  const setCurrentSession = useChatStore((s) => s.setCurrentSession)
+  const refreshSessions = useChatStore((s) => s.refreshSessions)
 
   const [inputValue, setInputValue] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -213,13 +230,20 @@ function Chat() {
     if (!trimmed || isStreaming) return
 
     // 1. 乐观添加用户消息
-    // appendMessage(makeOptimisticUserMessage(trimmed, currentSession?.sessionId))
+    appendMessage(makeOptimisticUserMessage(trimmed, currentSession?.sessionId))
 
     // 2. 开始流式
     startStreaming()
     const chatConfig = useChatStore.getState().chatConfig
-    console.log(chatConfig)
-    const cfg = { ...(chatConfig ?? DEFAULT_CHAT_CONFIG), prompt: trimmed }
+    const cfg = {
+      ...(chatConfig ?? DEFAULT_CHAT_CONFIG),
+      options: {
+        ...(chatConfig?.options ?? DEFAULT_CHAT_CONFIG.options),
+        // 续写时带上会话 ID，SDK 走 resume；新会话不传
+        ...(currentSession?.sessionId ? { sessionId: currentSession.sessionId } : {}),
+      },
+      prompt: trimmed,
+    }
     // 3. 调用 SDK
     window.claude.sendPrompt({
      ...cfg,
@@ -238,22 +262,23 @@ function Chat() {
             break
         }
       },
-      onDone: async () => {
+      onDone: async (result) => {
+        // 4. 先从 SDK 加载完整消息列表（期间保留流式气泡，避免内容闪烁）
+        if (result.sessionId) {
+          const sessions = await window.claude.listSession()
+          const session = sessions.find((s) => s.sessionId === result.sessionId)
+          if (session) {
+            setCurrentSession(session)
+            const msgs = await window.claude.getSessionMessage(session)
+            setMessages(msgs ?? [])
+          }
+        }
+
+        // 与 setMessages 同批渲染切换，不留中间空帧
         stopStreaming()
 
-        // 4. 从 SDK 重新加载完整的消息列表
-        // if (result.sessionId) {
-        //   const sessions = await window.claude.listSession()
-        //   const session = sessions.find((s) => s.sessionId === result.sessionId)
-        //   if (session) {
-        //     setCurrentSession(session)
-        //     const msgs = await window.claude.getSessionMessage(session)
-        //     setMessages(msgs ?? [])
-        //   }
-        // }
-
-        // // 5. 通知侧边栏刷新
-        // refreshSessions()
+        // 5. 通知侧边栏刷新
+        refreshSessions()
       },
       onError: (err:any) => {
         setStreamError(err)

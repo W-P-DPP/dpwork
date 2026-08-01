@@ -15,8 +15,9 @@ export namespace NAPP{
         dontAsk="dontAsk",
         bypassPermissions="bypassPermissions",
         plan="plan",
+        auto="auto",
     }
-    type TPermissionModels = 'default'|"dontAsk"|"acceptEdits"|"bypassPermissions"|"plan"
+    type TPermissionModels = 'default'|"dontAsk"|"acceptEdits"|"bypassPermissions"|"plan"|"auto"
 
     interface IPermission {
         name:TPermissionModels,

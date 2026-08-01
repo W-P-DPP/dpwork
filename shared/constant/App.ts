@@ -22,6 +22,10 @@ export const DEFAULT_PERMISSION:NAPP.IPermission[] =[
         name:'plan',
         description:`${import.meta.env.VITE_APP_NAME}将进行探索并在编辑前提出一个计划。`
     },
+    {
+        name:'auto',
+        description:`${import.meta.env.VITE_APP_NAME}将批准通过安全检查的行动，并暂停任何有风险的操作。`
+    },
 ]
 
 export const DEFAULT_TOOLS: NAPP.ToolOption[] = [
@@ -38,6 +42,7 @@ export const DEFAULT_TOOLS: NAPP.ToolOption[] = [
 export const DEFAULT_CHAT_CONFIG:UseAnthropic.IUseAnthropicConfig ={
     prompt:"",
     options:{
-        permissionMode:"default"
+        permissionMode:"default",
+        skills:"all",
     }
 }

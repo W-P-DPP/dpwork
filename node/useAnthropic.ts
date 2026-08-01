@@ -32,10 +32,17 @@ export async function* sendPrompt(config: UseAnthropic.IUseAnthropicConfig): Asy
   let currentSessionId: string | undefined
   // 拆出 sessionId 单独处理：SDK 中 sessionId 与 resume 互斥，不能同时出现在 options 里
   const { sessionId, ...restOptions } = config.options
+  // 未选择任何技能时（skills 为空数组或未定义），统一传 "all"，避免 SDK 因空数组禁用全部技能
+  const skills: string[] | 'all' =
+    Array.isArray(restOptions.skills) && restOptions.skills.length > 0
+      ? restOptions.skills
+      : 'all'
+  console.log(config)
   for await (const message of query({
     prompt: config.prompt, // chatConfig.prompt → query.prompt（类型一致，无需 as string）
     options: {
       ...restOptions, // chatConfig.options 全量展开 → query.options
+      skills, // 覆盖 restOptions.skills：空数组 → "all"
       includePartialMessages: true, // 必须有，否则拿不到 stream_event 打字机增量
       ...(sessionId ? { resume: sessionId } : {}), // chatConfig.options.sessionId → query.options.resume
       // bypassPermissions 模式需显式跳过权限确认，否则 SDK 报错

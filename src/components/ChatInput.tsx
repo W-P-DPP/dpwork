@@ -9,7 +9,7 @@ import SlashCommandPalette, {
 } from '@/components/SlashCommandPalette'
 import { useCommandsStore } from '@/store/commands'
 import { BUILTIN_NAMES } from '~/shared/constant'
-import { DEFAULT_PERMISSION } from '~/shared/constant/App'
+import { DEFAULT_PERMISSION, DEFAULT_CHAT_CONFIG } from '~/shared/constant/App'
 import type {NAPP} from "~/type/App"
 import { useChatStore } from '@/store/chat'
 import type { UseAnthropic } from '~/type/useAnthropic'
@@ -34,7 +34,9 @@ function ChatInput({
 }: NAPP.ChatInputProps) {
   // ---- 内部状态：权限 ----
   const [selectedPermission, setSelectedPermission] = useState(
-    selectedPermissionProp ?? DEFAULT_PERMISSION[0].name
+    selectedPermissionProp
+      ?? useChatStore.getState().chatConfig?.options?.permissionMode
+      ?? DEFAULT_PERMISSION[0].name
   )
     const setChatConfig = useChatStore((s) => s.setChatConfig)
   
@@ -51,6 +53,29 @@ function ChatInput({
         permissionMode: permission as UseAnthropic.TPermissionModels,
       },
     })
+  }
+
+  // ---- 把技能名写入 chatConfig.options.skills（数组、去重） ----
+  const writeSkillToConfig = (name: string) => {
+    const current = useChatStore.getState().chatConfig
+    const currentSkills = current?.options?.skills
+    const base = Array.isArray(currentSkills) ? currentSkills : []
+    if (base.includes(name)) return
+    setChatConfig({
+      ...(current ?? DEFAULT_CHAT_CONFIG),
+      options: {
+        ...(current?.options ?? DEFAULT_CHAT_CONFIG.options),
+        skills: [...base, name],
+      },
+    })
+  }
+
+  // ---- 技能选择：UI chip + 写入配置 ----
+  const handleSkillSelect = (skill: string) => {
+    // UI chip（去重）
+    setSelectedTags((prev) => (prev.includes(skill) ? prev : [...prev, skill]))
+    // 去掉 / 前缀，匹配 SDK 技能名（SKILL.md name / 目录名）
+    writeSkillToConfig(skill.replace(/^\//, ''))
   }
   // ---- 从 store 读取指令列表 ----
   const commands = useCommandsStore((s) => s.commands)
@@ -139,6 +164,10 @@ function ChatInput({
     }
 
     setSelectedTags((prev) => [...prev, commandText.trim()])
+    // 若选中项是自定义技能，同步写入 chatConfig.options.skills
+    if (skillOptions.some((s) => s.value === commandText.trim())) {
+      writeSkillToConfig(commandText.trim().replace(/^\//, ''))
+    }
     slashStartRef.current = -1
     setSlashQuery('')
     setSelectedIndex(0)
@@ -148,7 +177,22 @@ function ChatInput({
 
   // ---- 移除 tag ----
   const handleRemoveTag = (index: number) => {
+    const tag = selectedTags[index]
     setSelectedTags((prev) => prev.filter((_, i) => i !== index))
+    if (tag) {
+      const name = tag.replace(/^\//, '')
+      const current = useChatStore.getState().chatConfig
+      const currentSkills = current?.options?.skills
+      if (Array.isArray(currentSkills) && currentSkills.includes(name)) {
+        setChatConfig({
+          ...(current ?? DEFAULT_CHAT_CONFIG),
+          options: {
+            ...(current?.options ?? DEFAULT_CHAT_CONFIG.options),
+            skills: currentSkills.filter((s) => s !== name),
+          },
+        })
+      }
+    }
   }
 
   // ---- 文件选择 ----
@@ -170,14 +214,19 @@ function ChatInput({
     requestAnimationFrame(() => textareaRef.current?.focus())
   }, [])
 
+  // ---- 技能值集合，用于把技能 tag 从消息文本中排除 ----
+  const skillTagSet = useMemo(() => new Set(skillOptions.map((s) => s.value)), [skillOptions])
+  // 非技能指令 tag（会拼进消息文本）；技能 tag 仅经 options.skills 生效
+  const cmdTags = selectedTags.filter((t) => !skillTagSet.has(t))
+
   // ---- 发送消息 ----
   const handleSend = () => {
     const text = value.trim()
-    const tags = selectedTags.join(' ')
-    const fullMessage = [tags, text].filter(Boolean).join(' ')
+    const fullMessage = [cmdTags.join(' '), text].filter(Boolean).join(' ')
     if (!fullMessage) return
     onChange('')
-    setSelectedTags([])
+    // 技能 chip 保留（表示仍处于激活状态，可从配置移除）；指令 tag 清空
+    setSelectedTags((prev) => prev.filter((t) => skillTagSet.has(t)))
     setSelectedFiles([])
     onSend(fullMessage)
   }
@@ -214,13 +263,13 @@ function ChatInput({
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      if (!disabled && (value.trim() || selectedTags.length > 0 || selectedFiles.length > 0)) {
+      if (!disabled && (value.trim() || cmdTags.length > 0 || selectedFiles.length > 0)) {
         handleSend()
       }
     }
   }
 
-  const canSend = !disabled && (value.trim() || selectedTags.length > 0 || selectedFiles.length > 0)
+  const canSend = !disabled && (value.trim() || cmdTags.length > 0 || selectedFiles.length > 0)
 
   return (
     <div className={cn('w-full pb-4 px-4', className)}>
@@ -304,7 +353,7 @@ function ChatInput({
                 skills={skillOptions}
                 onModelChange={onModelChange}
                 onPermissionChange={handlePermissionChange}
-                onSkillSelect={(skill) => setSelectedTags((prev) => [...prev, skill])}
+                onSkillSelect={handleSkillSelect}
                 onNavigateMarket={() => navigate('/mcp')}
                 onFileSelect={handleFileSelect}
                 disabled={disabled}

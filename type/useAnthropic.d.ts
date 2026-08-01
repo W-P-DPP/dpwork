@@ -34,9 +34,10 @@ export namespace UseAnthropic {
         default = "default",
         bypassPermissions = "bypassPermissions",
         dontAsk = "dontAsk",
-        plan = "plan"
+        plan = "plan",
+        auto = "auto"
     }
-    type TPermissionModels = 'default' | "dontAsk" | "acceptEdits" | "bypassPermissions" | "plan"
+    type TPermissionModels = 'default' | "dontAsk" | "acceptEdits" | "bypassPermissions" | "plan" | "auto"
 
     enum ETools {
         Read = "Read",

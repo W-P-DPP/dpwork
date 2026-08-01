@@ -135,22 +135,60 @@ ipcMain.handle('getSessionMessage',async (_event, session)=>{
 
 })
 
+// 正在进行的流式请求注册表：requestId -> AbortController
+// 渲染进程发起流式后拿到 requestId，中断时用它精确取消对应的 SDK 查询
+const activePrompts = new Map<string, AbortController>()
+
 // 发送消息（新建或续写会话）
-ipcMain.on('send-prompt', async (event, config: UseAnthropic.IUseAnthropicConfig) => {
+ipcMain.on('send-prompt', async (event, payload: {
+  requestId: string
+  prompt: string
+  options: UseAnthropic.IUseAnthropicConfig['options']
+}) => {
   const { sendPrompt } = await import('../node/useAnthropic')
   const sender = event.sender
+  const { requestId, prompt, options } = payload
+
+  // AbortController 是 class，无法跨 IPC 序列化，必须由主进程创建并注入 options
+  const controller = new AbortController()
+  activePrompts.set(requestId, controller)
+
   let sessionId: string | undefined
+  let aborted = false
+  let completed = false
   try {
-    for await (const chunk of sendPrompt(config)) {
+    for await (const chunk of sendPrompt({
+      prompt,
+      options: { ...options, abortController: controller },
+    })) {
       if (chunk.type === 'result') {
         sessionId = chunk.sessionId
       }
       sender.send('send-prompt-chunk', chunk)
     }
-    sender.send('send-prompt-done', { sessionId })
+    // 正常跑完，但可能恰好发生在 abort 信号之后
+    aborted = controller.signal.aborted
+    completed = true
   } catch (err: any) {
-    sender.send('send-prompt-error', err?.message ?? String(err))
+    if (controller.signal.aborted) {
+      // 主动中断：SDK 会抛 AbortError，属正常收尾而非错误
+      aborted = true
+      completed = true
+    } else {
+      sender.send('send-prompt-error', err?.message ?? String(err))
+    }
+  } finally {
+    activePrompts.delete(requestId)
+    if (completed) {
+      // 中断时带 aborted 标记，渲染进程据此保留已生成的部分文本
+      sender.send('send-prompt-done', { sessionId, ...(aborted ? { aborted: true } : {}) })
+    }
   }
+})
+
+// 中断流式请求；无活动流时是 no-op（Map 中查无此 requestId）
+ipcMain.on('abort-prompt', (_event, requestId: string) => {
+  activePrompts.get(requestId)?.abort()
 })
 
 // ── 技能下载 IPC ──

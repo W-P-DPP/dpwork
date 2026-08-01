@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowUp, Sparkles, X } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import ChatToolbar from '@/components/ChatToolbar'
 import SlashCommandPalette, {
@@ -22,6 +23,8 @@ function ChatInput({
   onSend,
   placeholder,
   disabled = false,
+  streaming = false,
+  onStop,
   className,
   selectedModel,
   selectedPermission: selectedPermissionProp,
@@ -231,6 +234,11 @@ function ChatInput({
     onSend(fullMessage)
   }
 
+  // ---- 停止生成（点击转圈按钮中断对话） ----
+  const handleStop = () => {
+    onStop?.()
+  }
+
   // ---- 键盘处理 ----
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (slashOpen) {
@@ -371,16 +379,18 @@ function ChatInput({
                 </button>
 
                 <button
-                  onClick={handleSend}
-                  disabled={!canSend}
+                  onClick={streaming ? handleStop : handleSend}
+                  disabled={!streaming && !canSend}
+                  title={streaming ? '停止生成（ESC）' : '发送'}
+                  aria-label={streaming ? '停止生成' : '发送'}
                   className={cn(
                     'shrink-0 flex items-center justify-center w-8 h-8 rounded-full transition-colors',
-                    canSend
+                    streaming || canSend
                       ? 'bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-300'
                       : 'bg-gray-200 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
                   )}
                 >
-                  <ArrowUp className="h-4 w-4" />
+                  {streaming ? <Spinner /> : <ArrowUp className="h-4 w-4" />}
                 </button>
               </div>
             </div>

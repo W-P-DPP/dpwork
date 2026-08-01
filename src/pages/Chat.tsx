@@ -182,6 +182,19 @@ function makeOptimisticUserMessage(text: string, sessionId?: string): SessionMes
   } as SessionMessage
 }
 
+/**
+ * 构造一条 assistant 消息（中断时把已生成的部分文本固化为一条助手消息）
+ */
+function makeAssistantMessage(text: string, sessionId?: string): SessionMessage {
+  return {
+    uuid: crypto.randomUUID(),
+    type: 'assistant',
+    session_id: sessionId ?? '',
+    message: { role: 'assistant', content: [{ type: 'text', text }] },
+    parent_tool_use_id: null,
+  } as SessionMessage
+}
+
 function Chat() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -204,6 +217,12 @@ function Chat() {
   const [inputValue, setInputValue] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const hasProcessedRef = useRef(false)
+  // 当前活动流式请求的 requestId（用于中断）
+  const streamRequestIdRef = useRef<string | null>(null)
+  // 请求代次：每次发送递增，用于隔离新旧请求的 done 回调
+  const streamGenRef = useRef(0)
+  // 中断是否已乐观处理（ESC/按钮已立即恢复 UI，等 done 只需清理）
+  const abortHandledRef = useRef(false)
 
   // ---- 处理从首页跳转过来的新会话消息 ----
   useEffect(() => {
@@ -224,10 +243,48 @@ function Chat() {
     }
   }, [messages, streamingText])
 
+  // ---- 中断当前对话（ESC / 点击停止按钮） ----
+  // 乐观处理：立即恢复 UI（保留部分文本），同时通知主进程真正中断底层流
+  const abortStream = useCallback(() => {
+    if (abortHandledRef.current || !useChatStore.getState().isStreaming) return
+    abortHandledRef.current = true
+
+    // 1. 把已生成的部分文本保留为一条助手消息
+    const state = useChatStore.getState()
+    const partial = state.streamingText
+    if (partial) {
+      appendMessage(makeAssistantMessage(partial, state.currentSession?.sessionId))
+    }
+    // 2. 立即停止转圈、恢复输入（不等主进程 done，避免 SDK 退出延迟）
+    stopStreaming()
+    refreshSessions()
+    // 3. 通知主进程真正中断底层流（后台收尾）
+    const requestId = streamRequestIdRef.current
+    streamRequestIdRef.current = null
+    if (requestId) window.claude.abortPrompt(requestId)
+  }, [appendMessage, stopStreaming, refreshSessions])
+
+  // ---- 全局 ESC 中断（流式时 textarea 禁用，无法挂键盘事件到 textarea） ----
+  // capture 阶段监听：先于任何组件处理，确保 ESC 一定能触发中断
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && useChatStore.getState().isStreaming) {
+        e.preventDefault()
+        abortStream()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [abortStream])
+
   // ---- 发送消息（新建或续写） ----
   function handleSend(text: string) {
     const trimmed = text.trim()
     if (!trimmed || isStreaming) return
+
+    // 新请求：递增代次，重置中断标记（隔离旧请求的 done 回调）
+    const gen = ++streamGenRef.current
+    abortHandledRef.current = false
 
     // 1. 乐观添加用户消息
     appendMessage(makeOptimisticUserMessage(trimmed, currentSession?.sessionId))
@@ -244,8 +301,8 @@ function Chat() {
       },
       prompt: trimmed,
     }
-    // 3. 调用 SDK
-    window.claude.sendPrompt({
+    // 3. 调用 SDK；返回 requestId 供中断使用
+    const requestId = window.claude.sendPrompt({
      ...cfg,
       onChunk: (chunk:any) => {
         switch (chunk.type) {
@@ -263,6 +320,30 @@ function Chat() {
         }
       },
       onDone: async (result) => {
+        // 只处理当前代次的请求收尾（防旧请求的 done 干扰新请求）
+        if (gen !== streamGenRef.current) return
+
+        if (result.aborted) {
+          // 中断：若未在 ESC/按钮时乐观处理过，这里兜底保留部分文本
+          if (!abortHandledRef.current) {
+            const partial = useChatStore.getState().streamingText
+            if (partial) {
+              appendMessage(makeAssistantMessage(partial, result.sessionId))
+            }
+            refreshSessions()
+          } else if (result.sessionId) {
+            // 乐观处理后仍有 sessionId，同步会话元数据（侧边栏识别会话）
+            const sessions = await window.claude.listSession()
+            const session = sessions.find((s) => s.sessionId === result.sessionId)
+            if (session) setCurrentSession(session)
+          }
+          // 清理乐观处理后可能残留的流式文本，并恢复 UI
+          stopStreaming()
+          streamRequestIdRef.current = null
+          abortHandledRef.current = false
+          return
+        }
+
         // 4. 先从 SDK 加载完整消息列表（期间保留流式气泡，避免内容闪烁）
         if (result.sessionId) {
           const sessions = await window.claude.listSession()
@@ -279,11 +360,17 @@ function Chat() {
 
         // 5. 通知侧边栏刷新
         refreshSessions()
+        streamRequestIdRef.current = null
+        abortHandledRef.current = false
       },
       onError: (err:any) => {
+        if (gen !== streamGenRef.current) return
+        streamRequestIdRef.current = null
+        abortHandledRef.current = false
         setStreamError(err)
       },
     })
+    streamRequestIdRef.current = requestId
   }
 
   // ---- 从输入框发送后续消息 ----
@@ -447,6 +534,8 @@ function Chat() {
         onChange={setInputValue}
         onSend={handleInputSend}
         disabled={isStreaming}
+        streaming={isStreaming}
+        onStop={abortStream}
         placeholder={
           currentSession
             ? `继续对话...`

@@ -34,9 +34,11 @@ declare global {
           result?: string
           sessionId?: string
         }) => void
-        onDone: (result: { sessionId?: string }) => void
+        onDone: (result: { sessionId?: string; aborted?: boolean }) => void
         onError: (err: string) => void
-      }) => void
+      }) => string
+      /** 中断指定流式请求 */
+      abortPrompt: (requestId: string) => void
     }
     env: {
       NODE_ENV: string

@@ -32,8 +32,12 @@ export namespace NAPP{
       onSend: (message: string) => void
       placeholder?: string
       disabled?: boolean
+      /** 是否正在流式生成中（发送按钮显示 Spinner 并可点击中断） */
+      streaming?: boolean
+      /** 点击中断按钮回调（流式中发送按钮变为停止按钮） */
+      onStop?: () => void
       className?: string
-    
+
       selectedModel?: string
       selectedPermission?: string
       models?: ModelOption[]

@@ -96,16 +96,22 @@ contextBridge.exposeInMainWorld('claude', {
   listSession:()=>ipcRenderer.invoke('listSession'),
   getSessionMessage:(session: any)=>ipcRenderer.invoke('getSessionMessage', session),
 
-  /** 发送消息（新建或续写会话），流式回调 */
-  sendPrompt: (config: UseAnthropic.IUseAnthropicConfig&{
+  /** 发送消息（新建或续写会话），流式回调；返回本次请求的 requestId，供中断使用 */
+  sendPrompt: (config: UseAnthropic.IUseAnthropicConfig & {
     onChunk: (chunk: any) => void
-    onDone: (result: { sessionId?: string }) => void
+    onDone: (result: { sessionId?: string; aborted?: boolean }) => void
     onError: (err: string) => void
   }) => {
+    // 渲染侧生成 requestId；AbortController 在 main 进程，无法跨 IPC 传递，用 id 精确索引
+    // 沙盒化 preload 中 crypto 可能不可用，做安全回退
+    const requestId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
     const chunkHandler = (_event: Electron.IpcRendererEvent, chunk: any) => {
       config.onChunk(chunk)
     }
-    const doneHandler = (_event: Electron.IpcRendererEvent, result: { sessionId?: string }) => {
+    const doneHandler = (_event: Electron.IpcRendererEvent, result: { sessionId?: string; aborted?: boolean }) => {
       cleanup()
       config.onDone(result)
     }
@@ -122,9 +128,16 @@ contextBridge.exposeInMainWorld('claude', {
     ipcRenderer.on('send-prompt-done', doneHandler)
     ipcRenderer.on('send-prompt-error', errorHandler)
     ipcRenderer.send('send-prompt', {
+      requestId,
       prompt: config.prompt,
       options: config.options,
     })
+    return requestId
+  },
+
+  /** 中断指定流式请求（等价于按 ESC / 点击停止按钮） */
+  abortPrompt: (requestId: string) => {
+    ipcRenderer.send('abort-prompt', requestId)
   },
 
 

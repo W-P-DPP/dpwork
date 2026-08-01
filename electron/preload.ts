@@ -1,4 +1,5 @@
 import { ipcRenderer, contextBridge } from 'electron'
+import type { UseAnthropic } from "../type/useAnthropic";
 
 // --------- Expose some API to the Renderer process ---------
 contextBridge.exposeInMainWorld('ipcRenderer', {
@@ -96,9 +97,7 @@ contextBridge.exposeInMainWorld('claude', {
   getSessionMessage:(session: any)=>ipcRenderer.invoke('getSessionMessage', session),
 
   /** 发送消息（新建或续写会话），流式回调 */
-  sendPrompt: (config: {
-    prompt: string
-    sessionId?: string
+  sendPrompt: (config: UseAnthropic.IUseAnthropicConfig&{
     onChunk: (chunk: any) => void
     onDone: (result: { sessionId?: string }) => void
     onError: (err: string) => void
@@ -124,7 +123,7 @@ contextBridge.exposeInMainWorld('claude', {
     ipcRenderer.on('send-prompt-error', errorHandler)
     ipcRenderer.send('send-prompt', {
       prompt: config.prompt,
-      sessionId: config.sessionId,
+      options: config.options,
     })
   },
 

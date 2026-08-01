@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useChatStore } from '@/store/chat'
 import type { SessionMessage } from '@anthropic-ai/claude-agent-sdk'
 import { marked } from 'marked'
+import { DEFAULT_CHAT_CONFIG } from '~/shared/constant/App'
 import ChatInput from '@/components/ChatInput'
 import {
   Collapsible,
@@ -168,19 +169,6 @@ function formatTokens(n: number): string {
   return String(n)
 }
 
-/**
- * 构造一个乐观的 user 消息对象（在 SDK 返回真实数据之前展示）
- */
-function makeOptimisticUserMessage(text: string, sessionId?: string): SessionMessage {
-  return {
-    uuid: crypto.randomUUID(),
-    type: 'user',
-    session_id: sessionId ?? '',
-    message: { role: 'user', content: [{ type: 'text', text }] },
-    parent_tool_use_id: null,
-  } as SessionMessage
-}
-
 function Chat() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -191,14 +179,10 @@ function Chat() {
   const isStreaming = useChatStore((s) => s.isStreaming)
   const streamError = useChatStore((s) => s.streamError)
 
-  const appendMessage = useChatStore((s) => s.appendMessage)
-  const setMessages = useChatStore((s) => s.setMessages)
-  const setCurrentSession = useChatStore((s) => s.setCurrentSession)
   const startStreaming = useChatStore((s) => s.startStreaming)
   const appendStreamText = useChatStore((s) => s.appendStreamText)
   const stopStreaming = useChatStore((s) => s.stopStreaming)
   const setStreamError = useChatStore((s) => s.setStreamError)
-  const refreshSessions = useChatStore((s) => s.refreshSessions)
 
   const [inputValue, setInputValue] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -206,12 +190,13 @@ function Chat() {
 
   // ---- 处理从首页跳转过来的新会话消息 ----
   useEffect(() => {
-    const stateMsg = (location.state as any)?.message as string | undefined
+    const chatConfig = useChatStore.getState().chatConfig
+    const stateMsg = chatConfig?.prompt
     if (stateMsg && !hasProcessedRef.current) {
       hasProcessedRef.current = true
       // 清除路由 state，防止刷新时重复发送
       navigate('/chat', { replace: true, state: {} })
-      handleSend(stateMsg)
+      handleSend(stateMsg as string)
     }
   }, [location.state])
 
@@ -228,16 +213,17 @@ function Chat() {
     if (!trimmed || isStreaming) return
 
     // 1. 乐观添加用户消息
-    appendMessage(makeOptimisticUserMessage(trimmed, currentSession?.sessionId))
+    // appendMessage(makeOptimisticUserMessage(trimmed, currentSession?.sessionId))
 
     // 2. 开始流式
     startStreaming()
-
+    const chatConfig = useChatStore.getState().chatConfig
+    console.log(chatConfig)
+    const cfg = { ...(chatConfig ?? DEFAULT_CHAT_CONFIG), prompt: trimmed }
     // 3. 调用 SDK
     window.claude.sendPrompt({
-      prompt: trimmed,
-      sessionId: currentSession?.sessionId,
-      onChunk: (chunk) => {
+     ...cfg,
+      onChunk: (chunk:any) => {
         switch (chunk.type) {
           case 'text_delta':
             appendStreamText(chunk.text ?? '')
@@ -252,24 +238,24 @@ function Chat() {
             break
         }
       },
-      onDone: async (result) => {
+      onDone: async () => {
         stopStreaming()
 
         // 4. 从 SDK 重新加载完整的消息列表
-        if (result.sessionId) {
-          const sessions = await window.claude.listSession()
-          const session = sessions.find((s) => s.sessionId === result.sessionId)
-          if (session) {
-            setCurrentSession(session)
-            const msgs = await window.claude.getSessionMessage(session)
-            setMessages(msgs ?? [])
-          }
-        }
+        // if (result.sessionId) {
+        //   const sessions = await window.claude.listSession()
+        //   const session = sessions.find((s) => s.sessionId === result.sessionId)
+        //   if (session) {
+        //     setCurrentSession(session)
+        //     const msgs = await window.claude.getSessionMessage(session)
+        //     setMessages(msgs ?? [])
+        //   }
+        // }
 
-        // 5. 通知侧边栏刷新
-        refreshSessions()
+        // // 5. 通知侧边栏刷新
+        // refreshSessions()
       },
-      onError: (err) => {
+      onError: (err:any) => {
         setStreamError(err)
       },
     })
@@ -337,65 +323,65 @@ function Chat() {
         {hasContent ? (
           <div className="flex flex-col gap-4 max-w-7xl mx-auto">
             {enriched.map(({ msg, responseTime, usage }) => {
-                const isUser = msg.type === 'user'
+              const isUser = msg.type === 'user'
 
-                if (isUser) {
-                  const text = extractUserText(msg)
-                  if (!text) return null
+              if (isUser) {
+                const text = extractUserText(msg)
+                if (!text) return null
 
-                  if (isSyntheticUser(msg)) {
-                    return (
-                      <div
-                        key={msg.uuid}
-                        className="flex justify-start"
-                      >
-                        <div className="max-w-[85%] border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-                          <p className="whitespace-pre-wrap break-words line-clamp-6">{text}</p>
-                        </div>
-                      </div>
-                    )
-                  }
-
+                if (isSyntheticUser(msg)) {
                   return (
                     <div
                       key={msg.uuid}
-                      className="flex justify-end"
+                      className="flex justify-start"
                     >
-                      <div className="max-w-[70%] bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-l-2xl rounded-tr-2xl px-4 py-3 text-sm">
-                        <p className="whitespace-pre-wrap break-words">{text}</p>
+                      <div className="max-w-[85%] border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+                        <p className="whitespace-pre-wrap break-words line-clamp-6">{text}</p>
                       </div>
                     </div>
                   )
                 }
 
-                // 助手消息
-                const blocks = getBlocks(msg)
-                if (blocks.length === 0) return null
-
                 return (
                   <div
                     key={msg.uuid}
-                    className="flex justify-start items-start gap-3"
+                    className="flex justify-end"
                   >
-                    <div className="max-w-[85%] min-w-0 text-sm text-gray-900 dark:text-gray-100 flex flex-col gap-2">
-                      {blocks.map((block: any, i: number) => (
-                        <AssistantBlock key={i} block={block} />
-                      ))}
+                    <div className="max-w-[70%] bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-l-2xl rounded-tr-2xl px-4 py-3 text-sm">
+                      <p className="whitespace-pre-wrap break-words">{text}</p>
                     </div>
-                    {/* 响应时间 + token 用量 — 右侧展示 */}
-                    {(responseTime != null || usage != null) && (
-                      <div className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500 flex items-center gap-2 whitespace-nowrap pt-0.5">
-                        {responseTime != null && (
-                          <span>{formatDelta(responseTime)}</span>
-                        )}
-                        {usage != null && (
-                          <span>↑{formatTokens(usage.input)} ↓{formatTokens(usage.output)}</span>
-                        )}
-                      </div>
-                    )}
                   </div>
                 )
-              })}
+              }
+
+              // 助手消息
+              const blocks = getBlocks(msg)
+              if (blocks.length === 0) return null
+
+              return (
+                <div
+                  key={msg.uuid}
+                  className="flex justify-start items-start gap-3"
+                >
+                  <div className="max-w-[85%] min-w-0 text-sm text-gray-900 dark:text-gray-100 flex flex-col gap-2">
+                    {blocks.map((block: any, i: number) => (
+                      <AssistantBlock key={i} block={block} />
+                    ))}
+                  </div>
+                  {/* 响应时间 + token 用量 — 右侧展示 */}
+                  {(responseTime != null || usage != null) && (
+                    <div className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500 flex items-center gap-2 whitespace-nowrap pt-0.5">
+                      {responseTime != null && (
+                        <span>{formatDelta(responseTime)}</span>
+                      )}
+                      {usage != null && (
+                        <span>↑{formatTokens(usage.input)} ↓{formatTokens(usage.output)}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
 
             {/* ---- 流式响应区域 ---- */}
             {isStreaming && (
@@ -431,7 +417,7 @@ function Chat() {
 
       {/* 底部输入框 — 发送后续消息 */}
       <ChatInput
-      rows={3}
+        rows={3}
         value={inputValue}
         onChange={setInputValue}
         onSend={handleInputSend}

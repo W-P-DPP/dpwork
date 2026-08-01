@@ -2,17 +2,21 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ChatInput from '@/components/ChatInput'
 import { useChatStore } from '@/store/chat'
+import { DEFAULT_CHAT_CONFIG } from '~/shared/constant/App'
 
 function Home() {
   const [inputValue, setInputValue] = useState('')
   const navigate = useNavigate()
   const clear = useChatStore((s) => s.clear)
+  const setChatConfig = useChatStore((s) => s.setChatConfig)
 
   const handleSend = (message: string) => {
     if (!message.trim()) return
-    // 清空上一次会话的状态，确保新对话从干净状态开始
+    // 先读取当前配置（权限模式、工具等），再清空会话状态
+    const previousConfig = useChatStore.getState().chatConfig
     clear()
-    navigate('/chat', { state: { message: message.trim() } })
+    setChatConfig({ ...(previousConfig ?? DEFAULT_CHAT_CONFIG), prompt: message })
+    navigate('/chat')
   }
 
   return (

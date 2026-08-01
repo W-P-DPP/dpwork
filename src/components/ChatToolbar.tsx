@@ -121,7 +121,6 @@ function ChatToolbar({
   selectedModel = DEFAULT_MODELS[0].value,
   selectedPermission = DEFAULT_PERMISSION[0].name,
   models = DEFAULT_MODELS,
-  modes = DEFAULT_MODES,
   permission = DEFAULT_PERMISSION,
   skills = [],
   tools = [],

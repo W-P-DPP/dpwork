@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "composite": true,
+    "declarationDir": "./node_modules/.tmp/types/node",
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",

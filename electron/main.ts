@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs'
 import os from 'node:os'
+import { UseAnthropic } from '~/type/useAnthropic'
 
 const require = createRequire(import.meta.url)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -135,20 +136,12 @@ ipcMain.handle('getSessionMessage',async (_event, session)=>{
 })
 
 // 发送消息（新建或续写会话）
-ipcMain.on('send-prompt', async (event, config: {
-  prompt: string
-  sessionId?: string
-  allowedTools?: string[]
-}) => {
+ipcMain.on('send-prompt', async (event, config: UseAnthropic.IUseAnthropicConfig) => {
   const { sendPrompt } = await import('../node/useAnthropic')
   const sender = event.sender
   let sessionId: string | undefined
   try {
-    for await (const chunk of sendPrompt({
-      prompt: config.prompt,
-      sessionId: config.sessionId,
-      allowedTools: config.allowedTools,
-    })) {
+    for await (const chunk of sendPrompt(config)) {
       if (chunk.type === 'result') {
         sessionId = chunk.sessionId
       }

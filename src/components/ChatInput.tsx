@@ -3,10 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowUp, Sparkles, X } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import ChatToolbar, {
-  type ModelOption,
-  type ModeOption,
-} from '@/components/ChatToolbar'
+import ChatToolbar from '@/components/ChatToolbar'
 import SlashCommandPalette, {
   fuzzyMatch
 } from '@/components/SlashCommandPalette'
@@ -14,6 +11,8 @@ import { useCommandsStore } from '@/store/commands'
 import { BUILTIN_NAMES } from '~/shared/constant'
 import { DEFAULT_PERMISSION } from '~/shared/constant/App'
 import type {NAPP} from "~/type/App"
+import { useChatStore } from '@/store/chat'
+import type { UseAnthropic } from '~/type/useAnthropic'
 
 
 function ChatInput({
@@ -37,11 +36,21 @@ function ChatInput({
   const [selectedPermission, setSelectedPermission] = useState(
     selectedPermissionProp ?? DEFAULT_PERMISSION[0].name
   )
+    const setChatConfig = useChatStore((s) => s.setChatConfig)
+  
 
   // ---- 权限切换处理 ----
   const handlePermissionChange = (permission: string) => {
     setSelectedPermission(permission)
     onPermissionChange?.(permission)
+    const current = useChatStore.getState().chatConfig
+    setChatConfig({
+      prompt: current?.prompt ?? '',
+      options: {
+        ...(current?.options ?? {}),
+        permissionMode: permission as UseAnthropic.TPermissionModels,
+      },
+    })
   }
   // ---- 从 store 读取指令列表 ----
   const commands = useCommandsStore((s) => s.commands)

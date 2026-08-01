@@ -2,7 +2,7 @@ import { query, listSessions, getSessionMessages, startup, type SDKSessionInfo, 
 import type { UseAnthropic } from "../type/useAnthropic";
 
 
-export async function testSDK(config: UseAnthropic.IUseAnthropicConfig | null = null) {
+export async function testSDK(_config: UseAnthropic.IUseAnthropicConfig | null = null) {
 
     const results: string[] = []
     for await (const message of query({
@@ -19,33 +19,7 @@ export async function testSDK(config: UseAnthropic.IUseAnthropicConfig | null = 
 
 // ======================== 流式消息事件类型 ========================
 
-export interface PromptStreamEventTextDelta {
-  type: 'text_delta'
-  text: string
-}
 
-export interface PromptStreamEventToolUse {
-  type: 'tool_use'
-  name: string
-  input?: Record<string, unknown>
-}
-
-export interface PromptStreamEventThinking {
-  type: 'thinking'
-  thinking: string
-}
-
-export interface PromptStreamEventResult {
-  type: 'result'
-  result: string
-  sessionId: string
-}
-
-export type PromptStreamEvent =
-  | PromptStreamEventTextDelta
-  | PromptStreamEventToolUse
-  | PromptStreamEventThinking
-  | PromptStreamEventResult
 
 /**
  * 发送消息并流式返回事件
@@ -53,19 +27,19 @@ export type PromptStreamEvent =
  * @param options.sessionId - 已有会话 ID（续写），不传则创建新会话
  * @param options.allowedTools - 允许的工具列表
  */
-export async function* sendPrompt(options: {
-  prompt: string
-  sessionId?: string
-  allowedTools?: string[]
-}): AsyncGenerator<PromptStreamEvent> {
+export async function* sendPrompt(config: UseAnthropic.IUseAnthropicConfig): AsyncGenerator<UseAnthropic.PromptStreamEvent> {
+  if (!config?.options) return
   let currentSessionId: string | undefined
-
+  // 拆出 sessionId 单独处理：SDK 中 sessionId 与 resume 互斥，不能同时出现在 options 里
+  const { sessionId, ...restOptions } = config.options
   for await (const message of query({
-    prompt: options.prompt,
+    prompt: config.prompt, // chatConfig.prompt → query.prompt（类型一致，无需 as string）
     options: {
-      allowedTools: options.allowedTools ?? ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash', 'WebSearch', 'WebFetch'],
-      resume: options.sessionId,
-      includePartialMessages: true,
+      ...restOptions, // chatConfig.options 全量展开 → query.options
+      includePartialMessages: true, // 必须有，否则拿不到 stream_event 打字机增量
+      ...(sessionId ? { resume: sessionId } : {}), // chatConfig.options.sessionId → query.options.resume
+      // bypassPermissions 模式需显式跳过权限确认，否则 SDK 报错
+      ...(restOptions.permissionMode === 'bypassPermissions' ? { allowDangerouslySkipPermissions: true } : {}),
     },
   })) {
     // 1. 流式增量：partial assistant text（打字机效果）
@@ -103,14 +77,14 @@ export async function* sendPrompt(options: {
       yield {
         type: 'result',
         result: (message as any).result ?? '',
-        sessionId: currentSessionId ?? options.sessionId ?? '',
+        sessionId: currentSessionId ?? sessionId ?? '',
       }
     }
   }
 }
 
 /** 流式版本：返回 AsyncGenerator，逐条 yield 文本 chunk（打字机效果） */
-export async function* testSDKStream(config: UseAnthropic.IUseAnthropicConfig | null = null) {
+export async function* testSDKStream(_config: UseAnthropic.IUseAnthropicConfig | null = null) {
     for await (const message of query({
         prompt: "What files are in this directory?",
         options: {

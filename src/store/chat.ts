@@ -1,7 +1,12 @@
 import { create } from 'zustand'
 import type { SessionMessage, SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
+import type { UseAnthropic } from "~/type/useAnthropic";
+import { DEFAULT_CHAT_CONFIG } from '~/shared/constant/App';
 
 interface ChatStore {
+
+  chatConfig:UseAnthropic.IUseAnthropicConfig| null,
+
   /** 当前会话的消息列表 */
   messages: SessionMessage[]
   /** 当前选中的会话信息 */
@@ -17,6 +22,8 @@ interface ChatStore {
   /** 侧边栏刷新计数器，每次新建/更新会话后 +1 */
   sessionsRefreshKey: number
 
+  setChatConfig:(config:UseAnthropic.IUseAnthropicConfig)=>void,
+  resetChatConfig:()=>void,
   /** 设置消息 */
   setMessages: (messages: SessionMessage[]) => void
   /** 追加单条消息 */
@@ -38,6 +45,7 @@ interface ChatStore {
 }
 
 export const useChatStore = create<ChatStore>((set) => ({
+  chatConfig:DEFAULT_CHAT_CONFIG,
   messages: [],
   currentSession: null,
 
@@ -45,6 +53,9 @@ export const useChatStore = create<ChatStore>((set) => ({
   isStreaming: false,
   streamError: null,
   sessionsRefreshKey: 0,
+
+  setChatConfig:(config:UseAnthropic.IUseAnthropicConfig)=>set({ chatConfig:config }),
+  resetChatConfig:()=>set({chatConfig:null}),
 
   setMessages: (messages) => set({ messages }),
   appendMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),

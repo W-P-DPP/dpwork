@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { type SDKSessionInfo, type SessionMessage, type SlashCommand } from "@anthropic-ai/claude-agent-sdk";
+import { UseAnthropic } from "~/type/useAnthropic";
 
 interface ImportMetaEnv {
   readonly VITE_APP_NAME: string
@@ -23,9 +24,7 @@ declare global {
       listSession: () => Promise<SDKSessionInfo[]>
       getSessionMessage: (session:SDKSessionInfo|null) => Promise<SessionMessage[]>
       supportedCommands: () => Promise<SlashCommand[]>
-      sendPrompt: (config: {
-        prompt: string
-        sessionId?: string
+      sendPrompt: (config: UseAnthropic.IUseAnthropicConfig & {
         onChunk: (chunk: {
           type: 'text_delta' | 'tool_use' | 'thinking' | 'result'
           text?: string

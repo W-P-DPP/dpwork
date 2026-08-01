@@ -1,4 +1,5 @@
 import type {NAPP} from "~/type/App"
+import type { UseAnthropic } from "~/type/useAnthropic";
 
 export const DEFAULT_PERMISSION:NAPP.IPermission[] =[
     {
@@ -33,3 +34,10 @@ export const DEFAULT_TOOLS: NAPP.ToolOption[] = [
   { value: 'WebSearch', displayName: 'WebSearch', description: '网络搜索' },
   { value: 'WebFetch', displayName: 'WebFetch', description: '获取网页内容' },
 ]
+
+export const DEFAULT_CHAT_CONFIG:UseAnthropic.IUseAnthropicConfig ={
+    prompt:"",
+    options:{
+        permissionMode:"default"
+    }
+}

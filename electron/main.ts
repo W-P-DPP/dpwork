@@ -5,6 +5,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import os from 'node:os'
 import { UseAnthropic } from '~/type/useAnthropic'
+import { showNotification } from '../node/SYSNotification'
 
 const require = createRequire(import.meta.url)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -27,6 +28,11 @@ export const MAIN_DIST = path.join(process.env.APP_ROOT, 'dist-electron')
 export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST
+
+// Windows 上系统通知（Toast）要求设置 AppUserModelID，否则通知不会显示
+if (process.platform === 'win32') {
+  app.setAppUserModelId(process.env.VITE_APP_NAME as string)
+}
 
 let win: BrowserWindow | null
 
@@ -239,5 +245,8 @@ ipcMain.handle('skill-delete', async (_event,  folders: string[]) => {
 
   return { success: true }
 })
+
+// 消息通知
+ipcMain.on("show-notification",(_event,title:string,body:string)=>showNotification(title,body))
 
 app.whenReady().then(createWindow)

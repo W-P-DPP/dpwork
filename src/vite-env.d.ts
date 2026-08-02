@@ -18,6 +18,9 @@ declare module '*.css' {
 
 declare global {
   interface Window {
+    sys:{
+      notify:(title: string, body: string)=>void
+    },
     claude: {
       testSDK: () => Promise<string[]>
       testSDKStream: (onChunk: (chunk: string) => void, onDone: () => void, onError?: (err: string) => void) => void

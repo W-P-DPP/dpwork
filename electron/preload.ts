@@ -47,7 +47,7 @@ contextBridge.exposeInMainWorld('env', {
   APP_VERSION: process.env.npm_package_version || '1.0.0',
   // 暴露自定义变量
   CUSTOM_VAR: process.env.CUSTOM_VAR || '默认值',
-  ANTHROPIC_API_KEY:process.env["ANTHROPIC_API_KEY"]
+  ANTHROPIC_API_KEY: process.env["ANTHROPIC_API_KEY"]
 })
 
 // 通过 IPC 调用 main process，避免 preload 直接依赖 claude-agent-sdk
@@ -93,8 +93,8 @@ contextBridge.exposeInMainWorld('claude', {
     ipcRenderer.send('test-sdk-stream')
   },
 
-  listSession:()=>ipcRenderer.invoke('listSession'),
-  getSessionMessage:(session: any)=>ipcRenderer.invoke('getSessionMessage', session),
+  listSession: () => ipcRenderer.invoke('listSession'),
+  getSessionMessage: (session: any) => ipcRenderer.invoke('getSessionMessage', session),
 
   /** 发送消息（新建或续写会话），流式回调；返回本次请求的 requestId，供中断使用 */
   sendPrompt: (config: UseAnthropic.IUseAnthropicConfig & {
@@ -141,4 +141,13 @@ contextBridge.exposeInMainWorld('claude', {
   },
 
 
+})
+
+contextBridge.exposeInMainWorld('sys', {
+  notify(title: string, body: string) {
+    ipcRenderer.send(
+      "show-notification",
+      title, body
+    )
+  }
 })

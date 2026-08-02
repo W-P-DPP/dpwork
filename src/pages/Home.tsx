@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import ChatInput from '@/components/ChatInput'
 import { useChatStore } from '@/store/chat'
 import { DEFAULT_CHAT_CONFIG } from '~/shared/constant/App'
+import { Button } from '@/components/ui/button'
+import test from 'node:test'
 
 function Home() {
   const [inputValue, setInputValue] = useState('')
@@ -18,9 +20,13 @@ function Home() {
     setChatConfig({ ...(previousConfig ?? DEFAULT_CHAT_CONFIG), prompt: message })
     navigate('/chat')
   }
+  const notify = ()=>{
+    window.sys.notify('test',"test")
+  }
 
   return (
     <div className="flex flex-col h-full">
+      <Button onClick={()=>notify()}>notify</Button>
       {/* 中间内容区 */}
       <div className="flex-1 flex flex-col items-center justify-center">
         {/* 问候语 */}

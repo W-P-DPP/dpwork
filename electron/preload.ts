@@ -151,3 +151,8 @@ contextBridge.exposeInMainWorld('sys', {
     )
   }
 })
+
+// 目录选择 API（仅允许选择文件夹；用户取消时返回 null）
+contextBridge.exposeInMainWorld('dialog', {
+  selectDirectory: (): Promise<string | null> => ipcRenderer.invoke('dialog-select-directory'),
+})

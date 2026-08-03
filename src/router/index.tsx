@@ -36,6 +36,21 @@ const routes: RouteObject[] = [
         },
       },
       {
+        path: 'timeTask',
+        lazy: async () => {
+          const { default: Component } = await import('@/pages/TimeTask')
+          return { Component }
+        },
+      },
+      {
+        // 可选 id：不带 → 新增；携带 → 修改（编辑详情回显）
+        path: 'createTask/:id?',
+        lazy: async () => {
+          const { default: Component } = await import('@/pages/TimeTask/CreateTask')
+          return { Component }
+        },
+      },
+      {
         path: '*',
         lazy: async () => {
           const { default: Component } = await import('@/pages/NotFound')

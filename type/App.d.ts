@@ -29,7 +29,7 @@ export namespace NAPP{
       value: string
       onChange: (value: string) => void
       /** 发送消息回调，传入完整消息文本 */
-      onSend: (message: string) => void
+      onSend?: (message: string) => void
       placeholder?: string
       disabled?: boolean
       /** 是否正在流式生成中（发送按钮显示 Spinner 并可点击中断） */
@@ -37,6 +37,10 @@ export namespace NAPP{
       /** 点击中断按钮回调（流式中发送按钮变为停止按钮） */
       onStop?: () => void
       className?: string
+      /** 隐藏发送/优化/停止按钮与底部工具栏；false 时 Enter 插入换行而不发送（表单纯描述输入用） */
+      showSendButton?: boolean
+      /** 铺满宽度（默认 70% 居中，聊天页样式；表单中传 true 铺满） */
+      fluid?: boolean
 
       selectedModel?: string
       selectedPermission?: string

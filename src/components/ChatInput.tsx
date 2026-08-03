@@ -25,6 +25,8 @@ function ChatInput({
   disabled = false,
   streaming = false,
   onStop,
+  showSendButton = true,
+  fluid = false,
   className,
   selectedModel,
   selectedPermission: selectedPermissionProp,
@@ -231,7 +233,7 @@ function ChatInput({
     // 技能 chip 保留（表示仍处于激活状态，可从配置移除）；指令 tag 清空
     setSelectedTags((prev) => prev.filter((t) => skillTagSet.has(t)))
     setSelectedFiles([])
-    onSend(fullMessage)
+    onSend?.(fullMessage)
   }
 
   // ---- 停止生成（点击转圈按钮中断对话） ----
@@ -269,7 +271,7 @@ function ChatInput({
       }
     }
 
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && showSendButton) {
       e.preventDefault()
       if (!disabled && (value.trim() || cmdTags.length > 0 || selectedFiles.length > 0)) {
         handleSend()
@@ -281,7 +283,7 @@ function ChatInput({
 
   return (
     <div className={cn('w-full pb-4 px-4', className)}>
-      <div className="mx-auto w-[70%]">
+      <div className={fluid ? 'w-full' : 'mx-auto w-[70%]'}>
         <div ref={containerRef} className="relative">
           {/* ======== 斜杠指令面板 ======== */}
           {slashOpen && (
@@ -351,49 +353,51 @@ function ChatInput({
               className="flex-1 border-0 shadow-none resize-none max-h-60 overflow-y-auto bg-transparent text-sm placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 py-0 px-0"
             />
 
-            {/* 底部：工具栏 + 发送按钮 */}
-            <div className="flex items-center justify-between mt-2">
-              <ChatToolbar
-                selectedModel={selectedModel}
-                selectedPermission={selectedPermission}
-                models={models}
-                modes={modes}
-                skills={skillOptions}
-                onModelChange={onModelChange}
-                onPermissionChange={handlePermissionChange}
-                onSkillSelect={handleSkillSelect}
-                onNavigateMarket={() => navigate('/mcp')}
-                onFileSelect={handleFileSelect}
-                disabled={disabled}
-              />
-
-              <div className="flex items-center gap-1">
-                <button
+            {/* 底部：工具栏 + 发送按钮（showSendButton=false 时整块隐藏，仅作纯描述输入） */}
+            {showSendButton && (
+              <div className="flex items-center justify-between mt-2">
+                <ChatToolbar
+                  selectedModel={selectedModel}
+                  selectedPermission={selectedPermission}
+                  models={models}
+                  modes={modes}
+                  skills={skillOptions}
+                  onModelChange={onModelChange}
+                  onPermissionChange={handlePermissionChange}
+                  onSkillSelect={handleSkillSelect}
+                  onNavigateMarket={() => navigate('/mcp')}
+                  onFileSelect={handleFileSelect}
                   disabled={disabled}
-                  className="shrink-0 flex items-center justify-center size-8 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-label="优化提示词"
-                  title="优化提示词"
-                  onClick={() => onOptimize?.()}
-                >
-                  <Sparkles className="size-4" />
-                </button>
+                />
 
-                <button
-                  onClick={streaming ? handleStop : handleSend}
-                  disabled={!streaming && !canSend}
-                  title={streaming ? '停止生成（ESC）' : '发送'}
-                  aria-label={streaming ? '停止生成' : '发送'}
-                  className={cn(
-                    'shrink-0 flex items-center justify-center w-8 h-8 rounded-full transition-colors',
-                    streaming || canSend
-                      ? 'bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-300'
-                      : 'bg-gray-200 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
-                  )}
-                >
-                  {streaming ? <Spinner /> : <ArrowUp className="h-4 w-4" />}
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    disabled={disabled}
+                    className="shrink-0 flex items-center justify-center size-8 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                    aria-label="优化提示词"
+                    title="优化提示词"
+                    onClick={() => onOptimize?.()}
+                  >
+                    <Sparkles className="size-4" />
+                  </button>
+
+                  <button
+                    onClick={streaming ? handleStop : handleSend}
+                    disabled={!streaming && !canSend}
+                    title={streaming ? '停止生成（ESC）' : '发送'}
+                    aria-label={streaming ? '停止生成' : '发送'}
+                    className={cn(
+                      'shrink-0 flex items-center justify-center w-8 h-8 rounded-full transition-colors',
+                      streaming || canSend
+                        ? 'bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-300'
+                        : 'bg-gray-200 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
+                    )}
+                  >
+                    {streaming ? <Spinner /> : <ArrowUp className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

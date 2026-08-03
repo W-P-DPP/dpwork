@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -248,5 +248,20 @@ ipcMain.handle('skill-delete', async (_event,  folders: string[]) => {
 
 // 消息通知
 ipcMain.on("show-notification",(_event,title:string,body:string)=>showNotification(title,body))
+
+// ── 工作空间目录选择 IPC ──
+// 打开系统目录选择器，仅允许选择文件夹；取消时返回 null
+ipcMain.handle('dialog-select-directory', async (event) => {
+  const parent = BrowserWindow.fromWebContents(event.sender) ?? win
+  const options: Electron.OpenDialogOptions = {
+    title: '选择工作空间目录',
+    properties: ['openDirectory', 'createDirectory'],
+  }
+  const result = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length === 0) return null
+  return result.filePaths[0]
+})
 
 app.whenReady().then(createWindow)

@@ -21,6 +21,8 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "cron-parser": "^5.7.0",
+    "cronstrue": "^3.24.0",
     "custom-electron-titlebar": "^4.4.1",
     "date-fns": "^4.4.0",
     "dotenv": "^17.4.2",

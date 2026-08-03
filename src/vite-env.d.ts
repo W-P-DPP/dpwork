@@ -5,6 +5,7 @@ import { UseAnthropic } from "~/type/useAnthropic";
 interface ImportMetaEnv {
   readonly VITE_APP_NAME: string
   readonly VITE_APP_ID: string
+  readonly VITE_DEFAULT_WORKSPACE?: string
 }
 
 interface ImportMeta {
@@ -65,6 +66,10 @@ declare global {
     skills: {
       download: (filePath: string, skillKey: string) => Promise<{ success: boolean }>
       delete: (folders: string[]) => Promise<{ success: boolean }>
+    }
+    dialog: {
+      /** 打开系统目录选择器，仅允许选择文件夹；用户取消时返回 null */
+      selectDirectory: () => Promise<string | null>
     }
   }
 }

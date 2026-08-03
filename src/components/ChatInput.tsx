@@ -25,7 +25,14 @@ function ChatInput({
   disabled = false,
   streaming = false,
   onStop,
-  showSendButton = true,
+  showToolbar = true,
+  showSend = true,
+  showOptimize = true,
+  showUpload = true,
+  showSkill = true,
+  showTool = true,
+  showPermission = true,
+  showModel = true,
   fluid = false,
   className,
   selectedModel,
@@ -271,7 +278,7 @@ function ChatInput({
       }
     }
 
-    if (e.key === 'Enter' && !e.shiftKey && showSendButton) {
+    if (e.key === 'Enter' && !e.shiftKey && showToolbar && showSend) {
       e.preventDefault()
       if (!disabled && (value.trim() || cmdTags.length > 0 || selectedFiles.length > 0)) {
         handleSend()
@@ -353,8 +360,8 @@ function ChatInput({
               className="flex-1 border-0 shadow-none resize-none max-h-60 overflow-y-auto bg-transparent text-sm placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 py-0 px-0"
             />
 
-            {/* 底部：工具栏 + 发送按钮（showSendButton=false 时整块隐藏，仅作纯描述输入） */}
-            {showSendButton && (
+            {/* 底部：工具栏 + 优化/发送按钮（showToolbar=false 时整块隐藏，仅作纯描述输入） */}
+            {showToolbar && (
               <div className="flex items-center justify-between mt-2">
                 <ChatToolbar
                   selectedModel={selectedModel}
@@ -368,34 +375,45 @@ function ChatInput({
                   onNavigateMarket={() => navigate('/mcp')}
                   onFileSelect={handleFileSelect}
                   disabled={disabled}
+                  showUpload={showUpload}
+                  showSkill={showSkill}
+                  showTool={showTool}
+                  showPermission={showPermission}
+                  showModel={showModel}
                 />
 
-                <div className="flex items-center gap-1">
-                  <button
-                    disabled={disabled}
-                    className="shrink-0 flex items-center justify-center size-8 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:opacity-50 disabled:cursor-not-allowed"
-                    aria-label="优化提示词"
-                    title="优化提示词"
-                    onClick={() => onOptimize?.()}
-                  >
-                    <Sparkles className="size-4" />
-                  </button>
-
-                  <button
-                    onClick={streaming ? handleStop : handleSend}
-                    disabled={!streaming && !canSend}
-                    title={streaming ? '停止生成（ESC）' : '发送'}
-                    aria-label={streaming ? '停止生成' : '发送'}
-                    className={cn(
-                      'shrink-0 flex items-center justify-center w-8 h-8 rounded-full transition-colors',
-                      streaming || canSend
-                        ? 'bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-300'
-                        : 'bg-gray-200 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
+                {(showOptimize || showSend) && (
+                  <div className="flex items-center gap-1">
+                    {showOptimize && (
+                      <button
+                        disabled={disabled}
+                        className="shrink-0 flex items-center justify-center size-8 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                        aria-label="优化提示词"
+                        title="优化提示词"
+                        onClick={() => onOptimize?.()}
+                      >
+                        <Sparkles className="size-4" />
+                      </button>
                     )}
-                  >
-                    {streaming ? <Spinner /> : <ArrowUp className="h-4 w-4" />}
-                  </button>
-                </div>
+
+                    {showSend && (
+                      <button
+                        onClick={streaming ? handleStop : handleSend}
+                        disabled={!streaming && !canSend}
+                        title={streaming ? '停止生成（ESC）' : '发送'}
+                        aria-label={streaming ? '停止生成' : '发送'}
+                        className={cn(
+                          'shrink-0 flex items-center justify-center w-8 h-8 rounded-full transition-colors',
+                          streaming || canSend
+                            ? 'bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900 hover:bg-gray-700 dark:hover:bg-gray-300'
+                            : 'bg-gray-200 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
+                        )}
+                      >
+                        {streaming ? <Spinner /> : <ArrowUp className="h-4 w-4" />}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

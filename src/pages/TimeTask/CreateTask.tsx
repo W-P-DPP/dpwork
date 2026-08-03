@@ -294,7 +294,7 @@ function CreateTask() {
                   value={description}
                   onChange={setDescription}
                   placeholder="描述这个定时任务要做什么..."
-                //   showSendButton={false}
+                  showToolbar={false}
                   fluid
                 />
               </FieldContent>

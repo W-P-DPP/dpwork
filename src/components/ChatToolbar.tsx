@@ -132,6 +132,11 @@ function ChatToolbar({
   onFileSelect,
   disabled = false,
   className,
+  showUpload = true,
+  showSkill = true,
+  showTool = true,
+  showPermission = true,
+  showModel = true,
 }: NAPP.ChatToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -179,248 +184,266 @@ function ChatToolbar({
   const currentModel = models.find((m) => m.value === selectedModel)
   const currentPermission = permission.find((p) => p.name === selectedPermission)
 
+  // 扩展按钮是否整体显示：上传/技能/工具任一可见即可
+  const showExtend = showUpload || showSkill || showTool
+
+  // 全部控件都隐藏时整条工具栏不渲染（hooks 已全部在顶部声明，此处可安全提前返回）
+  if (!showExtend && !showPermission && !showModel) return null
+
   return (
     <div className={cn('flex items-center gap-1', className)}>
-      {/* ======== 扩展按钮 ======== */}
-      <Popover open={extOpen} onOpenChange={setExtOpen}>
-        <PopoverTrigger
-          disabled={disabled}
-          className={cn(
-            'flex items-center justify-center size-8 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
-            extOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-          )}
-          // aria-label="扩展功能"
-          // title="扩展功能"
-        >
-          <Paperclip className="size-4" />
-        </PopoverTrigger>
-        <PopoverContent className="w-56">
-          {/* <PopoverHeader>
-            <PopoverTitle>扩展功能</PopoverTitle>
-          </PopoverHeader> */}
-          <div className="flex flex-col gap-1">
-            <button
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload className="size-4" />
-              <span>上传文件</span>
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="hidden"
-              onChange={handleFileChange}
-              multiple
-            />
+      {/* ======== 扩展按钮（上传/技能/工具任一可见才显示） ======== */}
+      {showExtend && (
+        <Popover open={extOpen} onOpenChange={setExtOpen}>
+          <PopoverTrigger
+            disabled={disabled}
+            className={cn(
+              'flex items-center justify-center size-8 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
+              extOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+            )}
+            // aria-label="扩展功能"
+            // title="扩展功能"
+          >
+            <Paperclip className="size-4" />
+          </PopoverTrigger>
+          <PopoverContent className="w-56">
+            {/* <PopoverHeader>
+              <PopoverTitle>扩展功能</PopoverTitle>
+            </PopoverHeader> */}
+            <div className="flex flex-col gap-1">
+              {showUpload && (
+                <>
+                  <button
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="size-4" />
+                    <span>上传文件</span>
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    onChange={handleFileChange}
+                    multiple
+                  />
+                </>
+              )}
 
-            {/* 技能选择器 */}
-            <Popover open={skillOpen} onOpenChange={setSkillOpen}>
-              <PopoverTrigger
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer w-full"
-                onMouseEnter={handleSkillEnter}
-                onMouseLeave={handleSkillLeave}
-              >
-                <Wand2 className="size-4" />
-                <span className="flex-1 text-left">技能</span>
-                <ChevronRight className="size-3.5 shrink-0 text-gray-400" />
-              </PopoverTrigger>
-              <PopoverContent
-                className="w-56"
-                side="right"
-                align="start"
-                sideOffset={8}
-                onMouseEnter={handleSkillEnter}
-                onMouseLeave={handleSkillLeave}
-              >
-                <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto">
-                  {skills.length === 0 ? (
-                    <span className="px-2 py-3 text-xs text-gray-400">暂无可用技能</span>
-                  ) : (
-                    skills.map((skill) => (
-                      <button
-                        key={skill.value}
-                        className="flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                        onClick={() => {
-                          onSkillSelect?.(skill.value)
-                          setSkillOpen(false)
-                          setExtOpen(false)
-                        }}
-                      >
-                        <span className="text-sm text-gray-700 dark:text-gray-300">
-                          {skill.displayName}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </PopoverContent>
-            </Popover>
+              {/* 技能选择器 */}
+              {showSkill && (
+                <Popover open={skillOpen} onOpenChange={setSkillOpen}>
+                  <PopoverTrigger
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer w-full"
+                    onMouseEnter={handleSkillEnter}
+                    onMouseLeave={handleSkillLeave}
+                  >
+                    <Wand2 className="size-4" />
+                    <span className="flex-1 text-left">技能</span>
+                    <ChevronRight className="size-3.5 shrink-0 text-gray-400" />
+                  </PopoverTrigger>
+                  <PopoverContent
+                    className="w-56"
+                    side="right"
+                    align="start"
+                    sideOffset={8}
+                    onMouseEnter={handleSkillEnter}
+                    onMouseLeave={handleSkillLeave}
+                  >
+                    <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto">
+                      {skills.length === 0 ? (
+                        <span className="px-2 py-3 text-xs text-gray-400">暂无可用技能</span>
+                      ) : (
+                        skills.map((skill) => (
+                          <button
+                            key={skill.value}
+                            className="flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                            onClick={() => {
+                              onSkillSelect?.(skill.value)
+                              setSkillOpen(false)
+                              setExtOpen(false)
+                            }}
+                          >
+                            <span className="text-sm text-gray-700 dark:text-gray-300">
+                              {skill.displayName}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
 
-            {/* 工具选择器 */}
-            <Popover open={toolOpen} onOpenChange={setToolOpen}>
-              <PopoverTrigger
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer w-full"
-                onMouseEnter={handleToolEnter}
-                onMouseLeave={handleToolLeave}
-              >
-                <Wrench className="size-4" />
-                <span className="flex-1 text-left">工具</span>
-                <ChevronRight className="size-3.5 shrink-0 text-gray-400" />
-              </PopoverTrigger>
-              <PopoverContent
-                className="w-56"
-                side="right"
-                align="start"
-                sideOffset={8}
-                onMouseEnter={handleToolEnter}
-                onMouseLeave={handleToolLeave}
-              >
-                {/* <PopoverHeader>
-                  <PopoverTitle>选择工具</PopoverTitle>
-                </PopoverHeader> */}
-                <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto">
-                  {tools.length?tools.map((tool) => (
-                    <button
-                      key={tool.value}
-                      className="flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                      onClick={() => {
-                        onToolSelect?.(tool.value)
-                        setToolOpen(false)
-                        setExtOpen(false)
-                      }}
-                    >
-                      <span className="text-sm text-gray-700 dark:text-gray-300">
-                        {tool.displayName}
-                      </span>
-                      {/* {tool.description && (
-                        <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                          {tool.description}
-                        </span>
-                      )} */}
-                    </button>
-                  )):(
-                    <Button onClick={onNavigateMarket}>前往工具市场</Button>
-                  )}
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
-        </PopoverContent>
-      </Popover>
+              {/* 工具选择器 */}
+              {showTool && (
+                <Popover open={toolOpen} onOpenChange={setToolOpen}>
+                  <PopoverTrigger
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer w-full"
+                    onMouseEnter={handleToolEnter}
+                    onMouseLeave={handleToolLeave}
+                  >
+                    <Wrench className="size-4" />
+                    <span className="flex-1 text-left">工具</span>
+                    <ChevronRight className="size-3.5 shrink-0 text-gray-400" />
+                  </PopoverTrigger>
+                  <PopoverContent
+                    className="w-56"
+                    side="right"
+                    align="start"
+                    sideOffset={8}
+                    onMouseEnter={handleToolEnter}
+                    onMouseLeave={handleToolLeave}
+                  >
+                    {/* <PopoverHeader>
+                      <PopoverTitle>选择工具</PopoverTitle>
+                    </PopoverHeader> */}
+                    <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto">
+                      {tools.length?tools.map((tool) => (
+                        <button
+                          key={tool.value}
+                          className="flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                          onClick={() => {
+                            onToolSelect?.(tool.value)
+                            setToolOpen(false)
+                            setExtOpen(false)
+                          }}
+                        >
+                          <span className="text-sm text-gray-700 dark:text-gray-300">
+                            {tool.displayName}
+                          </span>
+                          {/* {tool.description && (
+                            <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                              {tool.description}
+                            </span>
+                          )} */}
+                        </button>
+                      )):(
+                        <Button onClick={onNavigateMarket}>前往工具市场</Button>
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
 
-      {/* ======== 模式按钮 ======== */}
-
-      {/* ======== 模式按钮 ======== */}
-      <Popover open={modeOpen} onOpenChange={setModeOpen}>
-        <PopoverTrigger
-          disabled={disabled}
-          className={cn(
-            'flex items-center gap-1 rounded-md px-2 h-8 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
-            modeOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-          )}
-          aria-label="切换权限"
-          title="切换权限"
-        >
-          <Zap className="size-4" />
-          <span className="hidden sm:inline">{currentPermission?.name}</span>
-        </PopoverTrigger>
-        <PopoverContent className="w-56">
-          <PopoverHeader>
-            <PopoverTitle>权限模式</PopoverTitle>
-          </PopoverHeader>
-          <div className="flex flex-col gap-0.5">
-            {permission.map((p) => (
-              <button
-                key={p.name}
-                className={cn(
-                  'flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer',
-                  selectedPermission === p.name
-                    ? 'bg-gray-100 dark:bg-gray-800'
-                    : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
-                )}
-                onClick={() => {
-                  onPermissionChange?.(p.name)
-                  setModeOpen(false)
-                }}
-              >
-                <span
+      {/* ======== 权限模式按钮 ======== */}
+      {showPermission && (
+        <Popover open={modeOpen} onOpenChange={setModeOpen}>
+          <PopoverTrigger
+            disabled={disabled}
+            className={cn(
+              'flex items-center gap-1 rounded-md px-2 h-8 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
+              modeOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+            )}
+            aria-label="切换权限"
+            title="切换权限"
+          >
+            <Zap className="size-4" />
+            <span className="hidden sm:inline">{currentPermission?.name}</span>
+          </PopoverTrigger>
+          <PopoverContent className="w-56">
+            <PopoverHeader>
+              <PopoverTitle>权限模式</PopoverTitle>
+            </PopoverHeader>
+            <div className="flex flex-col gap-0.5">
+              {permission.map((p) => (
+                <button
+                  key={p.name}
                   className={cn(
-                    'text-sm',
+                    'flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer',
                     selectedPermission === p.name
-                      ? 'text-gray-900 dark:text-gray-100 font-medium'
-                      : 'text-gray-700 dark:text-gray-300'
+                      ? 'bg-gray-100 dark:bg-gray-800'
+                      : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                   )}
+                  onClick={() => {
+                    onPermissionChange?.(p.name)
+                    setModeOpen(false)
+                  }}
                 >
-                  {p.name}
-                </span>
-                {p.description && (
-                  <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                    {p.description}
+                  <span
+                    className={cn(
+                      'text-sm',
+                      selectedPermission === p.name
+                        ? 'text-gray-900 dark:text-gray-100 font-medium'
+                        : 'text-gray-700 dark:text-gray-300'
+                    )}
+                  >
+                    {p.name}
                   </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </PopoverContent>
-      </Popover>
+                  {p.description && (
+                    <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                      {p.description}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
 
       {/* ======== 模型切换按钮 ======== */}
-      <Popover open={modelOpen} onOpenChange={setModelOpen}>
-        <PopoverTrigger
-          disabled={disabled}
-          className={cn(
-            'flex items-center gap-1 rounded-md px-2 h-8 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
-            modelOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-          )}
-          aria-label="切换模型"
-          title="切换模型"
-        >
-          <Bot className="size-4" />
-          <span className="hidden sm:inline">{currentModel?.displayName ?? 'Opus 5'}</span>
-        </PopoverTrigger>
-        <PopoverContent className="w-56">
-          <PopoverHeader>
-            <PopoverTitle>选择模型</PopoverTitle>
-          </PopoverHeader>
-          <div className="flex flex-col gap-0.5">
-            {models.map((model) => (
-              <button
-                key={model.value}
-                className={cn(
-                  'flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer',
-                  selectedModel === model.value
-                    ? 'bg-gray-100 dark:bg-gray-800'
-                    : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
-                )}
-                onClick={() => {
-                  onModelChange?.(model.value)
-                  setModelOpen(false)
-                }}
-              >
-                <span
+      {showModel && (
+        <Popover open={modelOpen} onOpenChange={setModelOpen}>
+          <PopoverTrigger
+            disabled={disabled}
+            className={cn(
+              'flex items-center gap-1 rounded-md px-2 h-8 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
+              modelOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+            )}
+            aria-label="切换模型"
+            title="切换模型"
+          >
+            <Bot className="size-4" />
+            <span className="hidden sm:inline">{currentModel?.displayName ?? 'Opus 5'}</span>
+          </PopoverTrigger>
+          <PopoverContent className="w-56">
+            <PopoverHeader>
+              <PopoverTitle>选择模型</PopoverTitle>
+            </PopoverHeader>
+            <div className="flex flex-col gap-0.5">
+              {models.map((model) => (
+                <button
+                  key={model.value}
                   className={cn(
-                    'text-sm',
+                    'flex flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer',
                     selectedModel === model.value
-                      ? 'text-gray-900 dark:text-gray-100 font-medium'
-                      : 'text-gray-700 dark:text-gray-300'
+                      ? 'bg-gray-100 dark:bg-gray-800'
+                      : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                   )}
+                  onClick={() => {
+                    onModelChange?.(model.value)
+                    setModelOpen(false)
+                  }}
                 >
-                  {model.displayName}
-                </span>
-                {model.description && (
-                  <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                    {model.description}
+                  <span
+                    className={cn(
+                      'text-sm',
+                      selectedModel === model.value
+                        ? 'text-gray-900 dark:text-gray-100 font-medium'
+                        : 'text-gray-700 dark:text-gray-300'
+                    )}
+                  >
+                    {model.displayName}
                   </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </PopoverContent>
-      </Popover>
+                  {model.description && (
+                    <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                      {model.description}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   )
 }

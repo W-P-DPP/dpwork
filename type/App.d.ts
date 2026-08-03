@@ -37,8 +37,22 @@ export namespace NAPP{
       /** 点击中断按钮回调（流式中发送按钮变为停止按钮） */
       onStop?: () => void
       className?: string
-      /** 隐藏发送/优化/停止按钮与底部工具栏；false 时 Enter 插入换行而不发送（表单纯描述输入用） */
-      showSendButton?: boolean
+      /** 总开关：控制整个底部块（工具栏 + 优化/发送按钮）。false 时该区域完全不渲染，Enter 插入换行 */
+      showToolbar?: boolean
+      /** 显示发送按钮（流式中为停止按钮）。false 时 Enter 插入换行而不发送 */
+      showSend?: boolean
+      /** 显示优化按钮（Sparkles） */
+      showOptimize?: boolean
+      /** 扩展按钮内“上传文件” */
+      showUpload?: boolean
+      /** 扩展按钮内“技能”选择器 */
+      showSkill?: boolean
+      /** 扩展按钮内“工具”选择器 */
+      showTool?: boolean
+      /** 权限模式按钮（Zap） */
+      showPermission?: boolean
+      /** 模型切换按钮（Bot） */
+      showModel?: boolean
       /** 铺满宽度（默认 70% 居中，聊天页样式；表单中传 true 铺满） */
       fluid?: boolean
 
@@ -82,5 +96,15 @@ export namespace NAPP{
       disabled?: boolean
       /** 额外的 className */
       className?: string
+      /** 扩展按钮内“上传文件” */
+      showUpload?: boolean
+      /** 扩展按钮内“技能”选择器 */
+      showSkill?: boolean
+      /** 扩展按钮内“工具”选择器 */
+      showTool?: boolean
+      /** 权限模式按钮 */
+      showPermission?: boolean
+      /** 模型切换按钮 */
+      showModel?: boolean
     }
 }

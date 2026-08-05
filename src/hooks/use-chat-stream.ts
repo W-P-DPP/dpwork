@@ -92,6 +92,7 @@ export function useChatStream(): UseChatStreamResult {
   const setChatConfig = useChatStore((s) => s.setChatConfig)
   const setPendingPlan = useChatStore((s) => s.setPendingPlan)
   const setPendingPermissions = useChatStore((s) => s.setPendingPermissions)
+  const addDeniedItem = useChatStore((s) => s.addDeniedItem)
   const pendingPlan = useChatStore((s) => s.pendingPlan)
 
   // 当前活动流式请求的 requestId（用于中断）
@@ -191,6 +192,18 @@ export function useChatStream(): UseChatStreamResult {
             case 'thinking':
               // thinking 块在 done 后通过 SDK 消息加载时展示
               break
+            case 'permission_denied':
+              // dontAsk 等模式下 SDK 自动拒绝：记录到 store，由 Chat 页横幅展示
+              addDeniedItem({
+                id: chunk.toolUseId ?? crypto.randomUUID(),
+                toolName: chunk.toolName ?? 'unknown',
+                message: chunk.message ?? '',
+                decisionReasonType: chunk.decisionReasonType,
+                decisionReason: chunk.decisionReason,
+                agentId: chunk.agentId,
+                timestamp: Date.now(),
+              })
+              break
             case 'result':
               break
           }
@@ -270,6 +283,7 @@ export function useChatStream(): UseChatStreamResult {
       refreshSessions,
       setPendingPlan,
       setPendingPermissions,
+      addDeniedItem,
     ],
   )
 

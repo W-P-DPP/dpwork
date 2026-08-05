@@ -29,7 +29,7 @@ const SETTINGS_JSON_EDIT_RULES: string[] = [
  * 对不在该集合内的工具（Read / Bash / Grep / Glob …）一律自动放行，
  * 否则 default 模式下读操作也会弹批准卡。
  */
-const CONSENT_REQUIRED_TOOLS = new Set(['Edit', 'Write', 'MultiEdit',"Bash2"])
+const CONSENT_REQUIRED_TOOLS = new Set(['Edit', 'Write', 'MultiEdit'])
 
 
 export async function testSDK(_config: UseAnthropic.IUseAnthropicConfig | null = null) {
@@ -77,7 +77,6 @@ export async function* sendPrompt(config: UseAnthropic.IUseAnthropicConfig & {
   const shouldOpenPermissions = ['default', 'acceptEdits'].includes(
     restOptions.permissionMode as string,
   )
-  console.log(config)
   for await (const message of query({
     prompt: config.prompt, // chatConfig.prompt → query.prompt（类型一致，无需 as string）
     options: {
@@ -190,6 +189,20 @@ export async function* sendPrompt(config: UseAnthropic.IUseAnthropicConfig & {
             yield { type: 'tool_use', name: block.name, input: block.input }
           }
         }
+      }
+    }
+
+    // 2.5 权限自动拒绝事件：dontAsk / auto 等模式下 SDK 不弹窗直接拒绝时转发给 UI。
+    // 注意：PreToolUse hook 触发的拒绝不经 canUseTool 短路，不在本事件覆盖范围。
+    if (message.type === 'system' && message.subtype === 'permission_denied') {
+      yield {
+        type: 'permission_denied',
+        toolName: message.tool_name,
+        toolUseId: message.tool_use_id,
+        agentId: message.agent_id,
+        decisionReasonType: message.decision_reason_type,
+        decisionReason: message.decision_reason,
+        message: message.message,
       }
     }
 

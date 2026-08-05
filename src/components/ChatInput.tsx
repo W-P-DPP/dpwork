@@ -44,18 +44,13 @@ function ChatInput({
   onFileSelect,
   onOptimize,
 }: NAPP.ChatInputProps) {
-  // ---- 内部状态：权限 ----
-  const [selectedPermission, setSelectedPermission] = useState(
-    selectedPermissionProp
-      ?? useChatStore.getState().chatConfig?.options?.permissionMode
-      ?? DEFAULT_PERMISSION[0].name
-  )
-    const setChatConfig = useChatStore((s) => s.setChatConfig)
-  
+  // ---- 订阅 store：外部 setChatConfig（批准计划 / 拒绝横幅切模式）时权限按钮实时同步 ----
+  const permissionMode = useChatStore((s) => s.chatConfig?.options?.permissionMode)
+  const selectedPermission = permissionMode ?? selectedPermissionProp ?? DEFAULT_PERMISSION[0].name
+  const setChatConfig = useChatStore((s) => s.setChatConfig)
 
   // ---- 权限切换处理 ----
   const handlePermissionChange = (permission: string) => {
-    setSelectedPermission(permission)
     onPermissionChange?.(permission)
     const current = useChatStore.getState().chatConfig
     setChatConfig({

@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { Paperclip, Zap, Bot, Upload, Wand2, Wrench, ChevronRight } from 'lucide-react'
+import { Paperclip, Zap, Bot, Upload, Wand2, Wrench, ChevronRight, ShieldOff } from 'lucide-react'
 import {
   Popover,
   PopoverTrigger,
@@ -337,14 +337,32 @@ function ChatToolbar({
           <PopoverTrigger
             disabled={disabled}
             className={cn(
-              'flex items-center gap-1 rounded-md px-2 h-8 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors',
+              'flex items-center gap-1 rounded-md px-2 h-8 text-xs transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
-              modeOpen && 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+              selectedPermission === 'dontAsk'
+                ? 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900'
+                : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300',
+              modeOpen &&
+                (selectedPermission === 'dontAsk'
+                  ? 'bg-amber-100 dark:bg-amber-900'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300')
             )}
-            aria-label="切换权限"
-            title="切换权限"
+            aria-label={
+              selectedPermission === 'dontAsk'
+                ? '权限模式：dontAsk（自动拒绝）'
+                : '切换权限'
+            }
+            title={
+              selectedPermission === 'dontAsk'
+                ? 'dontAsk：未预批准的操作会被自动拒绝'
+                : '切换权限'
+            }
           >
-            <Zap className="size-4" />
+            {selectedPermission === 'dontAsk' ? (
+              <ShieldOff className="size-4" />
+            ) : (
+              <Zap className="size-4" />
+            )}
             <span className="hidden sm:inline">{currentPermission?.name}</span>
           </PopoverTrigger>
           <PopoverContent className="w-56">

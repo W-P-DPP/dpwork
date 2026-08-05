@@ -30,6 +30,12 @@ interface ChatStore {
   pendingPermissions: UseAnthropic.PermissionRequestInfo[] | null
   setPendingPermissions: (list: UseAnthropic.PermissionRequestInfo[] | null) => void
 
+  /** dontAsk 等模式下被自动拒绝的操作记录（跨轮次保留，仅新会话 / 切离 dontAsk 时清空） */
+  deniedItems: UseAnthropic.DeniedItem[]
+  addDeniedItem: (item: UseAnthropic.DeniedItem) => void
+  removeDeniedItem: (id: string) => void
+  clearDeniedItems: () => void
+
   setChatConfig:(config:UseAnthropic.IUseAnthropicConfig)=>void,
   resetChatConfig:()=>void,
   /** 设置消息 */
@@ -64,6 +70,17 @@ export const useChatStore = create<ChatStore>((set) => ({
 
   pendingPlan: null,
   pendingPermissions: null,
+  deniedItems: [],
+
+  addDeniedItem: (item) =>
+    set((s) =>
+      s.deniedItems.some((d) => d.id === item.id)
+        ? s
+        : { deniedItems: [...s.deniedItems, item] }
+    ),
+  removeDeniedItem: (id) =>
+    set((s) => ({ deniedItems: s.deniedItems.filter((d) => d.id !== id) })),
+  clearDeniedItems: () => set({ deniedItems: [] }),
 
   setChatConfig:(config:UseAnthropic.IUseAnthropicConfig)=>set({ chatConfig:config }),
   resetChatConfig:()=>set({chatConfig:null}),
@@ -90,5 +107,6 @@ export const useChatStore = create<ChatStore>((set) => ({
       streamError: null,
       pendingPlan: null,
       pendingPermissions: null,
+      deniedItems: [],
     }),
 }))

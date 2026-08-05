@@ -30,13 +30,19 @@ declare global {
       supportedCommands: () => Promise<SlashCommand[]>
       sendPrompt: (config: UseAnthropic.IUseAnthropicConfig & {
         onChunk: (chunk: {
-          type: 'text_delta' | 'tool_use' | 'thinking' | 'result'
+          type: 'text_delta' | 'tool_use' | 'thinking' | 'result' | 'permission_denied'
           text?: string
           thinking?: string
           name?: string
           input?: Record<string, unknown>
           result?: string
           sessionId?: string
+          toolName?: string
+          toolUseId?: string
+          agentId?: string
+          decisionReasonType?: string
+          decisionReason?: string
+          message?: string
         }) => void
         onDone: (result: { sessionId?: string; aborted?: boolean }) => void
         onError: (err: string) => void

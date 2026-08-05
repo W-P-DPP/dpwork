@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { ShieldOff, X } from 'lucide-react'
 import { useChatStore } from '@/store/chat'
 import type { SessionMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { UseAnthropic } from '~/type/useAnthropic'
@@ -184,6 +185,11 @@ function Chat() {
   const setPendingPlan = useChatStore((s) => s.setPendingPlan)
   const pendingPermissions = useChatStore((s) => s.pendingPermissions)
   const setPendingPermissions = useChatStore((s) => s.setPendingPermissions)
+  const permissionMode = useChatStore((s) => s.chatConfig?.options?.permissionMode)
+  const deniedItems = useChatStore((s) => s.deniedItems)
+  const removeDeniedItem = useChatStore((s) => s.removeDeniedItem)
+  const clearDeniedItems = useChatStore((s) => s.clearDeniedItems)
+  const setChatConfig = useChatStore((s) => s.setChatConfig)
 
   // ---- default 模式：监听主进程转发的编辑批准请求，挂入 store 展示批准卡片 ----
   useEffect(() => {
@@ -218,6 +224,19 @@ function Chat() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const hasProcessedRef = useRef(false)
 
+  // ---- 拒绝横幅：切到 default 模式（下一次发送生效）并清空已拒绝记录 ----
+  const switchToDefaultMode = useCallback(() => {
+    const current = useChatStore.getState().chatConfig
+    setChatConfig({
+      prompt: current?.prompt ?? '',
+      options: {
+        ...(current?.options ?? {}),
+        permissionMode: 'default',
+      },
+    })
+    clearDeniedItems()
+  }, [setChatConfig, clearDeniedItems])
+
   // ---- 处理从首页跳转过来的新会话消息 ----
   useEffect(() => {
     const chatConfig = useChatStore.getState().chatConfig
@@ -235,7 +254,7 @@ function Chat() {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-  }, [messages, streamingText])
+  }, [messages, streamingText, deniedItems])
 
   // ======================== 消息列表渲染 ========================
 
@@ -453,6 +472,56 @@ function Chat() {
                 </div>
               )
             })}
+          </div>
+        )}
+
+        {/* ---- 操作被拒绝横幅（dontAsk 模式：SDK 自动拒绝非预批准工具） ---- */}
+        {permissionMode === 'dontAsk' && deniedItems.length > 0 && (
+          <div className="mx-auto max-w-7xl mt-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h3 className="text-sm font-medium text-amber-900 dark:text-amber-100 flex items-center gap-1.5">
+                <ShieldOff className="size-4" />
+                操作被拒绝
+              </h3>
+              <button
+                disabled={isStreaming}
+                onClick={switchToDefaultMode}
+                className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                切到默认模式
+              </button>
+            </div>
+            <div className="flex flex-col gap-2">
+              {deniedItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start gap-2 rounded-md bg-white dark:bg-gray-900 border border-amber-100 dark:border-amber-900 px-3 py-2"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-medium text-gray-900 dark:text-gray-100">
+                        {item.toolName}
+                      </span>
+                      {item.decisionReasonType && (
+                        <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                          {item.decisionReasonType}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 whitespace-pre-wrap break-words line-clamp-2">
+                      {(item.decisionReason ?? item.message) || '该操作未被预批准，已自动拒绝。'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => removeDeniedItem(item.id)}
+                    className="shrink-0 rounded-sm p-0.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300 transition-colors cursor-pointer"
+                    aria-label="关闭"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

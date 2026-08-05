@@ -24,11 +24,49 @@ export namespace UseAnthropic {
         sessionId: string
     }
 
+    /**
+     * 权限被自动拒绝的事件（dontAsk / auto 等模式下 SDK 不弹窗直接拒绝时产生）。
+     * 对应 SDK 的 SDKPermissionDeniedMessage（type:'system' / subtype:'permission_denied'）。
+     */
+    interface PromptStreamEventPermissionDenied {
+        type: 'permission_denied'
+        /** 被拒绝的工具名（如 Edit / Bash） */
+        toolName: string
+        /** 该次工具调用的唯一 ID（去重 / 逐条关闭用） */
+        toolUseId: string
+        /** 子代理发起时携带的子代理 ID */
+        agentId?: string
+        /** 拒绝原因判别符（dontAsk 下为 'mode'） */
+        decisionReasonType?: string
+        /** 人类可读的拒绝原因 */
+        decisionReason?: string
+        /** SDK 返回给模型的拒绝文案 */
+        message: string
+    }
+
     type PromptStreamEvent =
         | PromptStreamEventTextDelta
         | PromptStreamEventToolUse
         | PromptStreamEventThinking
         | PromptStreamEventResult
+        | PromptStreamEventPermissionDenied
+
+    /**
+     * 一条"操作被拒绝"记录（dontAsk 等模式下 SDK 自动拒绝时产生，用于 UI 横幅展示）。
+     * 与 PermissionRequestInfo 不同：后者是等待用户裁决的请求，这里是已被策略拒绝的结果。
+     */
+    interface DeniedItem {
+        /** 去重 / 逐条关闭的键（沿用 toolUseId） */
+        id: string
+        toolName: string
+        /** SDK 返回给模型的拒绝文案 */
+        message: string
+        decisionReasonType?: string
+        decisionReason?: string
+        agentId?: string
+        /** 记录时间戳（排序 / 展示） */
+        timestamp: number
+    }
 
     /**
      * SDK canUseTool 权限请求的透传载荷（主进程 → 渲染进程）。

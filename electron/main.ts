@@ -180,7 +180,13 @@ ipcMain.on('send-prompt', async (event, payload: {
       // 存储的 resolver 统一走包装：无论 permission-response 还是 finally 结算，都清理 abort 监听
       pendingPermissions.set(req.toolUseID, (r) => {
         controller.signal.removeEventListener('abort', abortHandler)
-        resolve(r)
+        // CLI 的 allow 分支校验强制要求 updatedInput，缺了会报
+        // "Tool permission request failed: ZodError"；渲染进程回执 allow 时补上原请求 input
+        resolve(
+          r.behavior === 'allow'
+            ? { behavior: 'allow', updatedInput: r.updatedInput ?? req.input }
+            : r,
+        )
       })
       if (controller.signal.aborted) {
         abortHandler()

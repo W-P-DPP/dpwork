@@ -48,6 +48,7 @@ function ChatInput({
   const permissionMode = useChatStore((s) => s.chatConfig?.options?.permissionMode)
   const selectedPermission = permissionMode ?? selectedPermissionProp ?? DEFAULT_PERMISSION[0].name
   const setChatConfig = useChatStore((s) => s.setChatConfig)
+  const clearDeniedItems = useChatStore((s) => s.clearDeniedItems)
 
   // ---- 权限切换处理 ----
   const handlePermissionChange = (permission: string) => {
@@ -60,6 +61,10 @@ function ChatInput({
         permissionMode: permission as UseAnthropic.TPermissionModels,
       },
     })
+    // 切离会产生自动拒绝记录的模式（dontAsk / auto）时清空残留横幅
+    if (permission !== 'dontAsk' && permission !== 'auto') {
+      clearDeniedItems()
+    }
   }
 
   // ---- 把技能名写入 chatConfig.options.skills（数组、去重） ----

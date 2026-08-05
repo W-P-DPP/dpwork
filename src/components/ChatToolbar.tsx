@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
-import { Paperclip, Zap, Bot, Upload, Wand2, Wrench, ChevronRight, ShieldOff } from 'lucide-react'
+import { Paperclip, Bot, Upload, Wand2, Wrench, ChevronRight, ShieldOff, ShieldCheck, ShieldQuestion, FilePen, Unlock, ClipboardList } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import {
   Popover,
   PopoverTrigger,
@@ -109,6 +110,72 @@ export const DEFAULT_MODES: ModeOption[] = [
 
 
 
+// ======================== 权限模式样式 ========================
+// 每种权限模式在选中时展示不同的背景与图标，便于用户一眼识别当前模式
+const PERMISSION_STYLES: Record<
+  string,
+  {
+    icon: LucideIcon
+    /** 按钮常规态样式 */
+    button: string
+    /** popover 展开态样式 */
+    open: string
+    /** 无障碍标签 */
+    label: string
+    /** 悬浮提示 */
+    title: string
+  }
+> = {
+  default: {
+    icon: ShieldQuestion,
+    button:
+      'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300',
+    open: 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300',
+    label: '权限模式：default（每次编辑前请求批准）',
+    title: 'default：每次编辑前都会请求批准',
+  },
+  acceptEdits: {
+    icon: FilePen,
+    button:
+      'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300 hover:bg-green-100 dark:hover:bg-green-900',
+    open: 'bg-green-100 dark:bg-green-900',
+    label: '权限模式：acceptEdits（自动批准编辑）',
+    title: 'acceptEdits：自动批准文件操作，无需提示',
+  },
+  dontAsk: {
+    icon: ShieldOff,
+    button:
+      'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900',
+    open: 'bg-amber-100 dark:bg-amber-900',
+    label: '权限模式：dontAsk（自动拒绝）',
+    title: 'dontAsk：未预批准的操作会被自动拒绝',
+  },
+  bypassPermissions: {
+    icon: Unlock,
+    button:
+      'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900',
+    open: 'bg-red-100 dark:bg-red-900',
+    label: '权限模式：bypassPermissions（完全放行）',
+    title: 'bypassPermissions：自动批准所有工具使用，无需提示',
+  },
+  plan: {
+    icon: ClipboardList,
+    button:
+      'bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900',
+    open: 'bg-violet-100 dark:bg-violet-900',
+    label: '权限模式：plan（计划模式）',
+    title: 'plan：先探索并给出计划，再执行编辑',
+  },
+  auto: {
+    icon: ShieldCheck,
+    button:
+      'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900',
+    open: 'bg-blue-100 dark:bg-blue-900',
+    label: '权限模式：auto（自动判断）',
+    title: 'auto：模型分类器自动批准安全操作、拒绝有风险的操作',
+  },
+}
+
 // ======================== Component ========================
 
 /**
@@ -183,6 +250,10 @@ function ChatToolbar({
 
   const currentModel = models.find((m) => m.value === selectedModel)
   const currentPermission = permission.find((p) => p.name === selectedPermission)
+
+  // 按当前权限模式取图标与背景样式；未知值回退到 default
+  const permissionStyle = PERMISSION_STYLES[selectedPermission] ?? PERMISSION_STYLES.default
+  const PermissionIcon = permissionStyle.icon
 
   // 扩展按钮是否整体显示：上传/技能/工具任一可见即可
   const showExtend = showUpload || showSkill || showTool
@@ -339,30 +410,13 @@ function ChatToolbar({
             className={cn(
               'flex items-center gap-1 rounded-md px-2 h-8 text-xs transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400',
-              selectedPermission === 'dontAsk'
-                ? 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900'
-                : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300',
-              modeOpen &&
-                (selectedPermission === 'dontAsk'
-                  ? 'bg-amber-100 dark:bg-amber-900'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300')
+              permissionStyle.button,
+              modeOpen && permissionStyle.open
             )}
-            aria-label={
-              selectedPermission === 'dontAsk'
-                ? '权限模式：dontAsk（自动拒绝）'
-                : '切换权限'
-            }
-            title={
-              selectedPermission === 'dontAsk'
-                ? 'dontAsk：未预批准的操作会被自动拒绝'
-                : '切换权限'
-            }
+            aria-label={permissionStyle.label}
+            title={permissionStyle.title}
           >
-            {selectedPermission === 'dontAsk' ? (
-              <ShieldOff className="size-4" />
-            ) : (
-              <Zap className="size-4" />
-            )}
+            <PermissionIcon className="size-4" />
             <span className="hidden sm:inline">{currentPermission?.name}</span>
           </PopoverTrigger>
           <PopoverContent className="w-56">

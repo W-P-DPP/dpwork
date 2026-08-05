@@ -475,8 +475,8 @@ function Chat() {
           </div>
         )}
 
-        {/* ---- 操作被拒绝横幅（dontAsk 模式：SDK 自动拒绝非预批准工具） ---- */}
-        {permissionMode === 'dontAsk' && deniedItems.length > 0 && (
+        {/* ---- 操作被拒绝横幅（dontAsk / auto 模式：SDK 自动拒绝非预批准/有风险工具） ---- */}
+        {['dontAsk', 'auto'].includes(permissionMode as string) && deniedItems.length > 0 && (
           <div className="mx-auto max-w-7xl mt-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4">
             <div className="flex items-center justify-between gap-3 mb-3">
               <h3 className="text-sm font-medium text-amber-900 dark:text-amber-100 flex items-center gap-1.5">
@@ -491,6 +491,11 @@ function Chat() {
                 切到默认模式
               </button>
             </div>
+            <p className="mb-2 text-xs text-amber-700 dark:text-amber-300">
+              {permissionMode === 'auto'
+                ? 'auto 模式：模型分类器判定该操作有风险，已自动拒绝执行。'
+                : 'dontAsk 模式：未预批准的操作会被自动拒绝。'}
+            </p>
             <div className="flex flex-col gap-2">
               {deniedItems.map((item) => (
                 <div

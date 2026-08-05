@@ -26,6 +26,10 @@ interface ChatStore {
   pendingPlan: { sessionId: string; text: string } | null
   setPendingPlan: (plan: { sessionId: string; text: string } | null) => void
 
+  /** default 模式待批准的编辑权限请求（可多条，流暂停等待用户确认） */
+  pendingPermissions: UseAnthropic.PermissionRequestInfo[] | null
+  setPendingPermissions: (list: UseAnthropic.PermissionRequestInfo[] | null) => void
+
   setChatConfig:(config:UseAnthropic.IUseAnthropicConfig)=>void,
   resetChatConfig:()=>void,
   /** 设置消息 */
@@ -59,6 +63,7 @@ export const useChatStore = create<ChatStore>((set) => ({
   sessionsRefreshKey: 0,
 
   pendingPlan: null,
+  pendingPermissions: null,
 
   setChatConfig:(config:UseAnthropic.IUseAnthropicConfig)=>set({ chatConfig:config }),
   resetChatConfig:()=>set({chatConfig:null}),
@@ -74,6 +79,7 @@ export const useChatStore = create<ChatStore>((set) => ({
 
   refreshSessions: () => set((s) => ({ sessionsRefreshKey: s.sessionsRefreshKey + 1 })),
   setPendingPlan: (plan) => set({ pendingPlan: plan }),
+  setPendingPermissions: (list) => set({ pendingPermissions: list }),
 
   clear: () =>
     set({
@@ -83,5 +89,6 @@ export const useChatStore = create<ChatStore>((set) => ({
       isStreaming: false,
       streamError: null,
       pendingPlan: null,
+      pendingPermissions: null,
     }),
 }))

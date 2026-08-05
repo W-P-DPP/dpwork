@@ -140,6 +140,26 @@ contextBridge.exposeInMainWorld('claude', {
     ipcRenderer.send('abort-prompt', requestId)
   },
 
+  /** 订阅 SDK 编辑批准请求（default 模式）；返回取消订阅函数 */
+  onPermissionRequest: (cb: (payload: UseAnthropic.PermissionRequestInfo) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, payload: UseAnthropic.PermissionRequestInfo) => {
+      cb(payload)
+    }
+    ipcRenderer.on('send-prompt-permission-request', handler)
+    return () => {
+      ipcRenderer.off('send-prompt-permission-request', handler)
+    }
+  },
+
+  /** 回应用户对编辑的批准/拒绝（allow | deny） */
+  respondPermission: (payload: {
+    requestId: string
+    toolUseID: string
+    behavior: 'allow' | 'deny'
+    message?: string
+  }) => {
+    ipcRenderer.send('permission-response', payload)
+  },
 
 })
 

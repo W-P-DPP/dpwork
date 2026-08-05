@@ -91,6 +91,7 @@ export function useChatStream(): UseChatStreamResult {
   const refreshSessions = useChatStore((s) => s.refreshSessions)
   const setChatConfig = useChatStore((s) => s.setChatConfig)
   const setPendingPlan = useChatStore((s) => s.setPendingPlan)
+  const setPendingPermissions = useChatStore((s) => s.setPendingPermissions)
   const pendingPlan = useChatStore((s) => s.pendingPlan)
 
   // 当前活动流式请求的 requestId（用于中断）
@@ -124,11 +125,13 @@ export function useChatStream(): UseChatStreamResult {
     // 2. 立即停止转圈、恢复输入（不等主进程 done，避免 SDK 退出延迟）
     stopStreaming()
     refreshSessions()
+    // 清空待批准的编辑请求（主进程 finally 会把悬挂请求结算为拒绝）
+    setPendingPermissions(null)
     // 3. 通知主进程真正中断底层流（后台收尾）
     const requestId = streamRequestIdRef.current
     streamRequestIdRef.current = null
     if (requestId) window.claude.abortPrompt(requestId)
-  }, [appendMessage, stopStreaming, refreshSessions])
+  }, [appendMessage, stopStreaming, refreshSessions, setPendingPermissions])
 
   // ---- 全局 ESC 中断（流式时 textarea 禁用，无法挂键盘事件到 textarea） ----
   // capture 阶段监听：先于任何组件处理，确保 ESC 一定能触发中断
@@ -162,6 +165,8 @@ export function useChatStream(): UseChatStreamResult {
       const wasPlanMode = useChatStore.getState().chatConfig?.options?.permissionMode === 'plan'
       // 任何新发送都会使旧待批计划失效（含批准路径，再次清空幂等）
       setPendingPlan(null)
+      // 新请求开始，清空可能残留的编辑批准请求
+      setPendingPermissions(null)
       const chatConfig = useChatStore.getState().chatConfig
       const cfg = {
         ...(chatConfig ?? DEFAULT_CHAT_CONFIG),
@@ -210,6 +215,7 @@ export function useChatStream(): UseChatStreamResult {
             }
             // 清理乐观处理后可能残留的流式文本，并恢复 UI
             stopStreaming()
+            setPendingPermissions(null)
             streamRequestIdRef.current = null
             abortHandledRef.current = false
             return
@@ -233,6 +239,8 @@ export function useChatStream(): UseChatStreamResult {
 
           // 与 setMessages 同批渲染切换，不留中间空帧
           stopStreaming()
+          // 流已结束，清空可能残留的编辑批准请求
+          setPendingPermissions(null)
 
           // 5. 通知侧边栏刷新
           refreshSessions()
@@ -243,6 +251,7 @@ export function useChatStream(): UseChatStreamResult {
           if (gen !== streamGenRef.current) return
           streamRequestIdRef.current = null
           abortHandledRef.current = false
+          setPendingPermissions(null)
           setStreamError(err)
         },
       })
@@ -260,6 +269,7 @@ export function useChatStream(): UseChatStreamResult {
       setCurrentSession,
       refreshSessions,
       setPendingPlan,
+      setPendingPermissions,
     ],
   )
 

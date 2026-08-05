@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useChatStore } from '@/store/chat'
 import type { SessionMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { UseAnthropic } from '~/type/useAnthropic'
 import { marked } from 'marked'
 import { useChatStream } from '@/hooks/use-chat-stream'
 import ChatInput from '@/components/ChatInput'
@@ -181,6 +182,37 @@ function Chat() {
   // 发送/中断编排（含全局 ESC 中断）：内部自持请求生命周期 refs
   const { send, abort, isStreaming, pendingPlan, approvePlan } = useChatStream()
   const setPendingPlan = useChatStore((s) => s.setPendingPlan)
+  const pendingPermissions = useChatStore((s) => s.pendingPermissions)
+  const setPendingPermissions = useChatStore((s) => s.setPendingPermissions)
+
+  // ---- default 模式：监听主进程转发的编辑批准请求，挂入 store 展示批准卡片 ----
+  useEffect(() => {
+    const unsubscribe = window.claude.onPermissionRequest((req) => {
+      const state = useChatStore.getState()
+      // 同一 toolUseID 去重（主进程可能重复投递）
+      if (state.pendingPermissions?.some((p) => p.toolUseID === req.toolUseID)) return
+      setPendingPermissions([...(state.pendingPermissions ?? []), req])
+    })
+    return unsubscribe
+  }, [setPendingPermissions])
+
+  // ---- 响应用户对编辑的批准/拒绝，并把该请求从待批准列表移除 ----
+  const respondPermission = useCallback(
+    (req: UseAnthropic.PermissionRequestInfo, behavior: 'allow' | 'deny') => {
+      window.claude.respondPermission({
+        requestId: req.requestId,
+        toolUseID: req.toolUseID,
+        behavior,
+        ...(behavior === 'deny' ? { message: '用户拒绝了该操作' } : {}),
+      })
+      setPendingPermissions(
+        (useChatStore.getState().pendingPermissions ?? []).filter(
+          (p) => p.toolUseID !== req.toolUseID,
+        ),
+      )
+    },
+    [setPendingPermissions],
+  )
 
   const [inputValue, setInputValue] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -378,6 +410,49 @@ function Chat() {
             <div className="max-h-80 overflow-y-auto rounded-md bg-white dark:bg-gray-900 p-3">
               <Markdown text={pendingPlan.text} />
             </div>
+          </div>
+        )}
+
+        {/* ---- 编辑批准横幅（default 模式：每次编辑前请求用户批准） ---- */}
+        {pendingPermissions && pendingPermissions.length > 0 && (
+          <div className="mx-auto max-w-7xl mt-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4">
+            <h3 className="text-sm font-medium text-amber-900 dark:text-amber-100 mb-3">编辑待批准</h3>
+            {pendingPermissions.map((req) => {
+              const input = (req.input ?? {}) as Record<string, unknown>
+              const filePath = (input.file_path as string) ?? (input.filePath as string)
+              return (
+                <div key={req.toolUseID} className="mb-3 last:mb-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                      {req.displayName ?? req.toolName}
+                    </span>
+                    {filePath && (
+                      <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                        {filePath}
+                      </span>
+                    )}
+                  </div>
+                  {req.title && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{req.title}</p>
+                  )}
+                  {/* 按钮不随 isStreaming 禁用：流正暂停等待本次批准 */}
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      onClick={() => respondPermission(req, 'allow')}
+                      className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-green-600 hover:bg-green-500 transition-colors cursor-pointer"
+                    >
+                      允许
+                    </button>
+                    <button
+                      onClick={() => respondPermission(req, 'deny')}
+                      className="px-3 py-1.5 rounded-md text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                    >
+                      拒绝
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )}
       </div>

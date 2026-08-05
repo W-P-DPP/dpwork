@@ -27,7 +27,10 @@ export async function testSDK(_config: UseAnthropic.IUseAnthropicConfig | null =
  * @param options.sessionId - 已有会话 ID（续写），不传则创建新会话
  * @param options.allowedTools - 允许的工具列表
  */
-export async function* sendPrompt(config: UseAnthropic.IUseAnthropicConfig): AsyncGenerator<UseAnthropic.PromptStreamEvent> {
+export async function* sendPrompt(config: UseAnthropic.IUseAnthropicConfig & {
+  /** default 模式的权限请求处理器：由主进程注入，把 canUseTool 转发到渲染进程批准 UI */
+  onPermissionRequest?: UseAnthropic.PermissionHandler
+}): AsyncGenerator<UseAnthropic.PromptStreamEvent> {
   if (!config?.options) return
   let currentSessionId: string | undefined
   // 拆出 sessionId 单独处理：SDK 中 sessionId 与 resume 互斥，不能同时出现在 options 里
@@ -37,6 +40,8 @@ export async function* sendPrompt(config: UseAnthropic.IUseAnthropicConfig): Asy
     Array.isArray(restOptions.skills) && restOptions.skills.length > 0
       ? restOptions.skills
       : 'all'
+  // 仅在 default 模式且主进程提供了批准处理器时接通 canUseTool（其他模式维持原状）
+  const withApproval = restOptions.permissionMode === 'default' && !!config.onPermissionRequest
   console.log(config)
   for await (const message of query({
     prompt: config.prompt, // chatConfig.prompt → query.prompt（类型一致，无需 as string）
@@ -47,6 +52,52 @@ export async function* sendPrompt(config: UseAnthropic.IUseAnthropicConfig): Asy
       ...(sessionId ? { resume: sessionId } : {}), // chatConfig.options.sessionId → query.options.resume
       // bypassPermissions 模式需显式跳过权限确认，否则 SDK 报错
       ...(restOptions.permissionMode === 'bypassPermissions' ? { allowDangerouslySkipPermissions: true } : {}),
+      // default 模式：把 SDK 的 can_use_tool 控制请求接到主进程 → 渲染进程批准 UI
+      ...(withApproval
+        ? {
+            canUseTool: async (
+              toolName: string,
+              input: Record<string, unknown>,
+              opts: {
+                signal: AbortSignal
+                title?: string
+                displayName?: string
+                description?: string
+                blockedPath?: string
+                toolUseID: string
+                requestId: string
+              },
+            ): Promise<import('@anthropic-ai/claude-agent-sdk').PermissionResult> => {
+              return config.onPermissionRequest!({
+                requestId: opts.requestId,
+                toolUseID: opts.toolUseID,
+                toolName,
+                input,
+                title: opts.title,
+                displayName: opts.displayName,
+                description: opts.description,
+                blockedPath: opts.blockedPath,
+              })
+            },
+            // 强制每次编辑都走权限请求：规则引擎可能自动批准部分编辑，用 PreToolUse hook 兜底
+            // 输出形状遵循 SyncHookJSONOutput.hookSpecificOutput（SDK 类型即以此转发给 CLI）
+            hooks: {
+              PreToolUse: [
+                {
+                  matcher: 'Edit|Write|MultiEdit',
+                  hooks: [
+                    async () => ({
+                      hookSpecificOutput: {
+                        hookEventName: 'PreToolUse',
+                        permissionDecision: 'ask',
+                      } as const,
+                    }),
+                  ],
+                },
+              ],
+            },
+          }
+        : {}),
     },
   })) {
     // 1. 流式增量：partial assistant text（打字机效果）

@@ -43,6 +43,15 @@ declare global {
       }) => string
       /** 中断指定流式请求 */
       abortPrompt: (requestId: string) => void
+      /** 订阅 SDK 编辑批准请求（default 模式）；返回取消订阅函数 */
+      onPermissionRequest: (cb: (payload: UseAnthropic.PermissionRequestInfo) => void) => () => void
+      /** 回应用户对编辑的批准/拒绝（allow | deny） */
+      respondPermission: (payload: {
+        requestId: string
+        toolUseID: string
+        behavior: 'allow' | 'deny'
+        message?: string
+      }) => void
     }
     env: {
       NODE_ENV: string

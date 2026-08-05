@@ -145,6 +145,10 @@ ipcMain.handle('getSessionMessage',async (_event, session)=>{
 // 渲染进程发起流式后拿到 requestId，中断时用它精确取消对应的 SDK 查询
 const activePrompts = new Map<string, AbortController>()
 
+// 挂起的编辑批准请求：toolUseID -> resolve
+// canUseTool 回调被调用时把 resolver 挂在这里，等渲染进程回执 permission-response 后再 resolve
+const pendingPermissions = new Map<string, (r: import('@anthropic-ai/claude-agent-sdk').PermissionResult) => void>()
+
 // 发送消息（新建或续写会话）
 ipcMain.on('send-prompt', async (event, payload: {
   requestId: string
@@ -162,10 +166,34 @@ ipcMain.on('send-prompt', async (event, payload: {
   let sessionId: string | undefined
   let aborted = false
   let completed = false
+  // default 模式的权限请求处理器：转发给渲染进程展示批准 UI，挂起 Promise 等回执
+  const onPermissionRequest: UseAnthropic.PermissionHandler = async (req) => {
+    // req.requestId 是 SDK 的 control_request request_id（非渲染侧流式 id），
+    // 渲染进程仅用 toolUseID 关联/回执，故直接转发 req 即可
+    sender.send('send-prompt-permission-request', req)
+    return new Promise<import('@anthropic-ai/claude-agent-sdk').PermissionResult>((resolve) => {
+      // 中断时立即结算为拒绝：权限提示无 park deadline，不处理会导致 SDK 永久挂起
+      const abortHandler = () => {
+        pendingPermissions.delete(req.toolUseID)
+        resolve({ behavior: 'deny', message: '会话已中断' })
+      }
+      // 存储的 resolver 统一走包装：无论 permission-response 还是 finally 结算，都清理 abort 监听
+      pendingPermissions.set(req.toolUseID, (r) => {
+        controller.signal.removeEventListener('abort', abortHandler)
+        resolve(r)
+      })
+      if (controller.signal.aborted) {
+        abortHandler()
+      } else {
+        controller.signal.addEventListener('abort', abortHandler, { once: true })
+      }
+    })
+  }
   try {
     for await (const chunk of sendPrompt({
       prompt,
       options: { ...options, abortController: controller },
+      onPermissionRequest,
     })) {
       if (chunk.type === 'result') {
         sessionId = chunk.sessionId
@@ -185,10 +213,33 @@ ipcMain.on('send-prompt', async (event, payload: {
     }
   } finally {
     activePrompts.delete(requestId)
+    // 流结束/中断时结算所有悬挂的批准请求为拒绝，避免 SDK 永久阻塞
+    for (const resolve of pendingPermissions.values()) {
+      resolve({ behavior: 'deny', message: '会话已结束或已中断' })
+    }
+    pendingPermissions.clear()
     if (completed) {
       // 中断时带 aborted 标记，渲染进程据此保留已生成的部分文本
       sender.send('send-prompt-done', { sessionId, ...(aborted ? { aborted: true } : {}) })
     }
+  }
+})
+
+// 渲染进程回执编辑批准/拒绝：按 toolUseID 找到挂起的 resolver 并结算
+ipcMain.on('permission-response', (_event, payload: {
+  requestId: string
+  toolUseID: string
+  behavior: 'allow' | 'deny'
+  message?: string
+}) => {
+  const resolve = pendingPermissions.get(payload.toolUseID)
+  if (resolve) {
+    pendingPermissions.delete(payload.toolUseID)
+    resolve(
+      payload.behavior === 'allow'
+        ? { behavior: 'allow' }
+        : { behavior: 'deny', message: payload.message ?? '用户拒绝了该操作' },
+    )
   }
 })
 

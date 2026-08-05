@@ -179,7 +179,8 @@ function Chat() {
   const streamError = useChatStore((s) => s.streamError)
 
   // 发送/中断编排（含全局 ESC 中断）：内部自持请求生命周期 refs
-  const { send, abort, isStreaming } = useChatStream()
+  const { send, abort, isStreaming, pendingPlan, approvePlan } = useChatStream()
+  const setPendingPlan = useChatStore((s) => s.setPendingPlan)
 
   const [inputValue, setInputValue] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -349,6 +350,34 @@ function Chat() {
         {streamError && (
           <div className="mx-auto max-w-7xl mt-4 p-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300">
             ❌ {streamError}
+          </div>
+        )}
+
+        {/* ---- 计划审批横幅 ---- */}
+        {pendingPlan && currentSession && pendingPlan.sessionId === currentSession.sessionId && (
+          <div className="mx-auto max-w-7xl mt-4 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950 p-4">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h3 className="text-sm font-medium text-blue-900 dark:text-blue-100">待批准计划</h3>
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={isStreaming}
+                  onClick={() => setPendingPlan(null)}
+                  className="px-3 py-1.5 rounded-md text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                >
+                  忽略
+                </button>
+                <button
+                  disabled={isStreaming}
+                  onClick={approvePlan}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                >
+                  批准执行
+                </button>
+              </div>
+            </div>
+            <div className="max-h-80 overflow-y-auto rounded-md bg-white dark:bg-gray-900 p-3">
+              <Markdown text={pendingPlan.text} />
+            </div>
           </div>
         )}
       </div>

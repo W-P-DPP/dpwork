@@ -29,6 +29,34 @@ function makeAssistantMessage(text: string, sessionId?: string): SessionMessage 
   } as SessionMessage
 }
 
+/**
+ * 从加载的会话消息里提取 plan 模式产出的计划文本。
+ * 主路径：最后一条含 ExitPlanMode 工具调用的消息，取其 input.plan（完整计划的标准载体）；
+ * 兜底：最后一条 assistant 消息的 text 块拼接（天然排除 thinking 块）。
+ */
+function extractPlanText(messages: SessionMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const content = (messages[i] as any)?.message?.content
+    if (!Array.isArray(content)) continue
+    for (const block of content) {
+      if (block?.type === 'tool_use' && block.name === 'ExitPlanMode') {
+        const plan = block.input?.plan
+        if (typeof plan === 'string' && plan.trim()) return plan
+      }
+    }
+  }
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].type !== 'assistant') continue
+    const content = (messages[i] as any)?.message?.content
+    if (!Array.isArray(content)) continue
+    const texts = content
+      .filter((b: any) => b?.type === 'text' && typeof b.text === 'string' && b.text.trim())
+      .map((b: any) => b.text)
+    if (texts.length) return texts.join('\n')
+  }
+  return null
+}
+
 export interface UseChatStreamResult {
   /** 发送消息（新建或续写）；内部做 trim + isStreaming 校验 */
   send: (text: string) => void
@@ -36,6 +64,10 @@ export interface UseChatStreamResult {
   abort: () => void
   /** 是否正在流式响应（订阅自 store） */
   isStreaming: boolean
+  /** plan 模式下产出的待批准计划（订阅自 store） */
+  pendingPlan: { sessionId: string; text: string } | null
+  /** 批准当前挂起的计划：切到 default 模式并 resume 续跑执行 */
+  approvePlan: () => void
 }
 
 /**
@@ -57,6 +89,9 @@ export function useChatStream(): UseChatStreamResult {
   const setMessages = useChatStore((s) => s.setMessages)
   const setCurrentSession = useChatStore((s) => s.setCurrentSession)
   const refreshSessions = useChatStore((s) => s.refreshSessions)
+  const setChatConfig = useChatStore((s) => s.setChatConfig)
+  const setPendingPlan = useChatStore((s) => s.setPendingPlan)
+  const pendingPlan = useChatStore((s) => s.pendingPlan)
 
   // 当前活动流式请求的 requestId（用于中断）
   const streamRequestIdRef = useRef<string | null>(null)
@@ -123,6 +158,10 @@ export function useChatStream(): UseChatStreamResult {
 
       // 2. 开始流式
       startStreaming()
+      // 记录本次请求是否 plan 模式（onDone 据此提取并挂起计划）
+      const wasPlanMode = useChatStore.getState().chatConfig?.options?.permissionMode === 'plan'
+      // 任何新发送都会使旧待批计划失效（含批准路径，再次清空幂等）
+      setPendingPlan(null)
       const chatConfig = useChatStore.getState().chatConfig
       const cfg = {
         ...(chatConfig ?? DEFAULT_CHAT_CONFIG),
@@ -184,6 +223,11 @@ export function useChatStream(): UseChatStreamResult {
               setCurrentSession(session)
               const msgs = await window.claude.getSessionMessage(session)
               setMessages(msgs ?? [])
+              // plan 模式：从加载的消息提取完整计划并挂起，供用户批准执行
+              if (wasPlanMode) {
+                const planText = extractPlanText(msgs ?? [])
+                if (planText) setPendingPlan({ sessionId: result.sessionId, text: planText })
+              }
             }
           }
 
@@ -215,8 +259,28 @@ export function useChatStream(): UseChatStreamResult {
       setMessages,
       setCurrentSession,
       refreshSessions,
+      setPendingPlan,
     ],
   )
 
-  return { send, abort, isStreaming }
+  // ---- 批准当前挂起的计划：切到 default 模式并 resume 续跑执行 ----
+  const approvePlan = useCallback(() => {
+    const state = useChatStore.getState()
+    if (state.isStreaming) return
+    const plan = state.pendingPlan
+    if (!plan || !state.currentSession || plan.sessionId !== state.currentSession.sessionId) return
+    // 切换到 default 模式：send() 在调用时实时读 store，会以 default 走 resume
+    setChatConfig({
+      ...(state.chatConfig ?? DEFAULT_CHAT_CONFIG),
+      options: {
+        ...(state.chatConfig?.options ?? DEFAULT_CHAT_CONFIG.options),
+        permissionMode: 'default',
+      },
+    })
+    setPendingPlan(null)
+    // 显式指令 + 计划全文兜底，防御 CLI 恢复会话时对未批准计划的误判
+    send(`计划已获批准，请立即开始执行该计划。无需再次规划或调用 ExitPlanMode。\n\n## Approved Plan:\n${plan.text}`)
+  }, [send, setChatConfig, setPendingPlan])
+
+  return { send, abort, isStreaming, pendingPlan, approvePlan }
 }

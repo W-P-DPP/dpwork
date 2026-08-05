@@ -22,6 +22,10 @@ interface ChatStore {
   /** 侧边栏刷新计数器，每次新建/更新会话后 +1 */
   sessionsRefreshKey: number
 
+  /** plan 模式产出的待批准计划；批准/忽略/新发送后清空 */
+  pendingPlan: { sessionId: string; text: string } | null
+  setPendingPlan: (plan: { sessionId: string; text: string } | null) => void
+
   setChatConfig:(config:UseAnthropic.IUseAnthropicConfig)=>void,
   resetChatConfig:()=>void,
   /** 设置消息 */
@@ -54,6 +58,8 @@ export const useChatStore = create<ChatStore>((set) => ({
   streamError: null,
   sessionsRefreshKey: 0,
 
+  pendingPlan: null,
+
   setChatConfig:(config:UseAnthropic.IUseAnthropicConfig)=>set({ chatConfig:config }),
   resetChatConfig:()=>set({chatConfig:null}),
 
@@ -67,6 +73,7 @@ export const useChatStore = create<ChatStore>((set) => ({
   setStreamError: (error) => set({ streamError: error, isStreaming: false }),
 
   refreshSessions: () => set((s) => ({ sessionsRefreshKey: s.sessionsRefreshKey + 1 })),
+  setPendingPlan: (plan) => set({ pendingPlan: plan }),
 
   clear: () =>
     set({
@@ -75,5 +82,6 @@ export const useChatStore = create<ChatStore>((set) => ({
       streamingText: '',
       isStreaming: false,
       streamError: null,
+      pendingPlan: null,
     }),
 }))
